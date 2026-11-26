@@ -33,7 +33,7 @@ Deux propriétés de la v1 portent toute la fonctionnalité, il ne faut pas les 
 
 ## Parcours du client
 
-1. Il ouvre le lien secret reçu de l'agence (`<slug>.preview.<domaine technique>/__preview/<jeton>`).
+1. Il ouvre le lien secret reçu de l'agence (`<slug>.preview.<domaine des préproductions>/__preview/<jeton>`).
 2. Un bandeau discret apparaît en bas de page : « Vous relisez ce site. Laisser un commentaire ».
 3. Il clique sur le bouton, puis sur la zone de la page dont il veut parler.
 4. Au premier commentaire seulement, on lui demande son prénom.

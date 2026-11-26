@@ -46,10 +46,20 @@ l'installation du pilote.
    dans le gestionnaire de mots de passe.
 4. **Avoir sous la main** : raison sociale, SIRET, numéro de TVA, adresse du siège,
    téléphone, carte bancaire de l'entreprise.
-5. **Choisir le domaine technique.** Un domaine dédié à l'outil, acheté chez Gandi,
-   par exemple `auscii.site`. Il porte l'outil (`deploy.auscii.site`) et les
-   préproductions (`<client>.preview.auscii.site`). `auscii.com` reste chez OVH avec
-   les emails et n'est jamais touché.
+5. **Deux domaines à acheter chez Gandi**, au nom de l'organisation AUSCII, avec
+   renouvellement automatique :
+
+   | Domaine               | Rôle                                                              | Noms utilisés                                                        |
+   | --------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------- |
+   | `auscii.site`         | Domaine technique : l'outil et l'envoi des emails (Resend)        | `deploy.auscii.site`, expéditeur `no-reply@auscii.site`              |
+   | `auscii-preview.site` | Domaine des préproductions : aperçus des zips et préprods clients | `apercu.auscii-preview.site`, `<client>.preview.auscii-preview.site` |
+
+   Pourquoi deux : un aperçu ou une préproduction exécute le code (HTML, JavaScript)
+   envoyé par le client. Sous le même domaine que l'outil, ce code pourrait poser des
+   cookies sur `auscii.site` et contourner la protection des sessions des gérants. Un
+   domaine à part supprime ce risque ; l'installation du pilote refuse d'ailleurs deux
+   noms sous le même domaine. `auscii.com` reste chez OVH avec les emails et n'est
+   jamais touché.
 
 ### Ce qu'on doit avoir à la fin
 
@@ -69,7 +79,7 @@ l'installation du pilote.
 confirmation, écrire les enregistrements DNS (LiveDNS). L'agence est propriétaire
 de tous les domaines achetés.
 
-**Durée** : 45 minutes, dont l'achat du domaine technique.
+**Durée** : 45 minutes, dont l'achat des deux domaines.
 
 ### 1.1 Compte et organisation (le gérant)
 
@@ -98,18 +108,26 @@ de tous les domaines achetés.
    domaines, gérer la configuration technique des domaines, gérer LiveDNS.
 4. Le contact technique accepte l'invitation depuis son email.
 
-### 1.3 Acheter le domaine technique (le gérant, guidé)
+### 1.3 Acheter les deux domaines (le gérant, guidé)
 
-1. Barre de recherche Gandi : saisir le domaine choisi (`auscii.site`), vérifier
-   qu'il est disponible, l'ajouter au panier.
-2. Au paiement, vérifier que **le propriétaire est l'organisation AUSCII**, pas le
-   compte personnel, et que le renouvellement automatique est activé.
-3. Laisser les serveurs de noms par défaut (LiveDNS). L'outil écrira les
-   enregistrements dedans.
-4. Une fois le domaine actif, créer un premier enregistrement à la main : dans le
-   domaine > **Enregistrements DNS** > **Ajouter** : type `A`, nom `deploy`, valeur
-   l'adresse IP du VPS pilote (voir la section Scaleway), TTL par défaut. Sans cet
-   enregistrement, le pilote ne peut pas obtenir son certificat HTTPS.
+1. Barre de recherche Gandi : saisir `auscii.site`, vérifier qu'il est disponible,
+   l'ajouter au panier. Faire de même pour `auscii-preview.site`. Les deux passent
+   dans la même commande.
+2. Au paiement, vérifier pour **chacun des deux** que **le propriétaire est
+   l'organisation AUSCII**, pas le compte personnel, et que le renouvellement
+   automatique est activé.
+3. Laisser les serveurs de noms par défaut (LiveDNS) sur les deux. L'outil écrira
+   les enregistrements dedans (préproductions, domaine d'envoi).
+4. Une fois les domaines actifs, créer à la main les deux enregistrements du pilote,
+   avec l'adresse IP du VPS pilote (voir la section Scaleway) et le TTL par défaut :
+   - dans `auscii.site` > **Enregistrements DNS** > **Ajouter** : type `A`, nom
+     `deploy` ;
+   - dans `auscii-preview.site` > **Enregistrements DNS** > **Ajouter** : type `A`,
+     nom `apercu`.
+
+   Sans eux, le pilote ne peut pas obtenir ses certificats HTTPS. Les noms des
+   préproductions clients (`<client>.preview.auscii-preview.site`) sont créés par
+   l'outil, un par site : rien à faire à la main.
 
 ### 1.4 Jeton pour l'outil (le contact technique, connecté avec la boîte technique)
 
@@ -133,7 +151,9 @@ l'étape 1.1), pas avec le compte nominatif.
    liste des organisations avec leur identifiant.
 5. Recopier l'identifiant de l'organisation AUSCII dans le champ « Identifiant
    d'organisation (sharing_id) », **Enregistrer**, retester.
-6. Paramètres > Agence : domaine technique, identifiant d'organisation, et le
+6. Paramètres > Agence : domaine technique `auscii.site`, domaine des
+   préproductions `auscii-preview.site` (le sous-domaine reste `preview`),
+   identifiant d'organisation, et le
    **contact propriétaire complet** (raison sociale, prénom, nom, email, téléphone au
    format `+33.612345678`, adresse, code postal, ville, pays). Gandi refuse tout achat
    avec un contact incomplet.
@@ -220,8 +240,9 @@ Le serveur qui héberge l'outil lui-même se commande à la main, une seule fois
 2. **Instances** > **Create Instance** : zone `fr-par-1` (ou `fr-par-2`), offre
    `DEV1-M` ou équivalent (2 vCPU, 4 Go), image **Debian 12 (Bookworm)**, disque
    40 Go, IP publique IPv4 routée, la clé SSH ci-dessus. Nom : `auscii-pilot`.
-3. Noter l'adresse IP publique : c'est la valeur de l'enregistrement `A deploy`
-   chez Gandi (section 1.3). L'installation elle-même est décrite dans `runbook.md`.
+3. Noter l'adresse IP publique : c'est la valeur des enregistrements `A deploy`
+   (dans `auscii.site`) et `A apercu` (dans `auscii-preview.site`) chez Gandi
+   (section 1.3). L'installation elle-même est décrite dans `runbook.md`.
 
 ### 2.5 Sauvegardes (le contact technique)
 
@@ -350,7 +371,7 @@ l'agence.
 ## 4. Resend (emails des formulaires et alertes)
 
 **Rôle dans l'outil** : envoyer les messages des formulaires de contact des sites
-clients et les alertes à l'agence. L'expéditeur est `no-reply@<domaine technique>`.
+clients et les alertes à l'agence. L'expéditeur est `no-reply@auscii.site` (le domaine technique).
 
 **Durée** : 20 minutes, plus l'attente de la vérification du domaine.
 
@@ -363,7 +384,8 @@ clients et les alertes à l'agence. L'expéditeur est `no-reply@<domaine techniq
 3. Resend organise tout par **équipe** (« team »). Renommer l'équipe créée par
    défaut : **Settings** > **Team** > nom `AUSCII`.
 4. Plan : le plan gratuit couvre 3 000 emails par mois, 100 par jour, un domaine
-   d'envoi. Un seul domaine suffit (le domaine technique sert pour tous les sites).
+   d'envoi. Un seul domaine suffit : `auscii.site`, le domaine technique, sert pour
+   tous les sites. `auscii-preview.site` n'envoie jamais d'email.
    Passer au plan Pro (quelques dizaines d'euros par mois) le jour où la limite
    quotidienne bloque des messages : **Settings** > **Billing**, carte de
    l'entreprise.
@@ -419,11 +441,13 @@ L'ordre évite les dépendances : Gandi avant Resend (DNS), Scaleway avant l'ins
 du pilote (IP), GitHub avant l'installation (images).
 
 1. Boîte technique, gestionnaire de mots de passe.
-2. Gandi : compte, organisation, domaine technique.
-3. Scaleway : compte, application, VPS du pilote. Enregistrement `A deploy` chez
-   Gandi avec l'IP obtenue.
+2. Gandi : compte, organisation, les deux domaines (`auscii.site` et
+   `auscii-preview.site`).
+3. Scaleway : compte, application, VPS du pilote. Enregistrements `A deploy` et
+   `A apercu` chez Gandi avec l'IP obtenue.
 4. GitHub : organisation, transfert du dépôt, jeton `read:packages`, GitHub App.
-5. Installation du pilote (`runbook.md`, « Installation à blanc »).
+5. Installation du pilote (`runbook.md`, « Installation à blanc ») : nom de l'outil
+   `deploy.auscii.site`, nom des aperçus `apercu.auscii-preview.site`.
 6. Dans l'outil : Gandi, Scaleway, GitHub, Resend, Anthropic, chaque fois avec
    **Tester** vert. Puis clé SSH du pilote, domaine d'envoi Resend, contact
    propriétaire et email des alertes.
@@ -435,6 +459,8 @@ Vérification finale, à faire ensemble :
       mots de passe.
 - [ ] Le contact technique se connecte partout avec son propre identifiant.
 - [ ] Les cinq boutons **Tester** de Paramètres > Intégrations sont verts.
+- [ ] `auscii.site` et `auscii-preview.site` appartiennent à l'organisation AUSCII,
+      avec renouvellement automatique.
 - [ ] Le domaine d'envoi Resend est « vérifié » et l'email de test est arrivé.
 - [ ] Les dates d'expiration (jeton Gandi, jeton GHCR) sont dans l'agenda de l'agence.
 - [ ] Un premier site de test passe le parcours complet : domaine, préproduction,
