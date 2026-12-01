@@ -1,7 +1,7 @@
 # Création des comptes et espaces chez les fournisseurs
 
 Guide pas à pas pour ouvrir, au nom d'AUSCII, les comptes dont l'outil a besoin :
-Gandi, Scaleway, GitHub et Resend. Le compte Anthropic existe déjà (les gérants
+OVH (un compte dédié à l'outil), Scaleway, GitHub et Resend. Le compte Anthropic existe déjà (les gérants
 utilisent Claude Code), il suffit d'y créer une clé API, voir la fin du guide.
 
 Il complète `runbook.md`, qui décrit ensuite la saisie des clés dans l'outil et
@@ -18,8 +18,11 @@ l'installation du pilote.
   dessus avec son propre identifiant : il peut tout faire, mais il ne possède rien.
 - **L'outil n'utilise jamais le compte d'une personne.** Il s'authentifie avec des
   identifiants de service (application IAM Scaleway, GitHub App, clés API). Ils
-  survivent au départ de n'importe qui. Seule exception : le jeton Gandi, lié à
-  l'utilisateur qui le crée, d'où la boîte technique ci-dessous.
+  survivent au départ de n'importe qui. Seule exception : les clés d'API OVH, liées
+  au compte connecté qui les crée, d'où la boîte technique ci-dessous.
+- **L'outil ne voit jamais `auscii.com`.** Il travaille sur un compte OVH à part,
+  dédié, distinct de celui qui détient `auscii.com` et ses emails : ses clés ne
+  peuvent techniquement pas y toucher.
 - **Une séance, à deux.** Le gérant crée le compte, enregistre la carte et active la
   double authentification sur son téléphone. Le contact technique prend ensuite le
   clavier pour la partie « identifiants pour l'outil ». Compter une demi-journée.
@@ -35,7 +38,8 @@ l'installation du pilote.
 
 1. **Créer une boîte technique** sur le domaine de l'agence, par exemple
    `tech@auscii.com`, dans l'espace OVH (Web Cloud > Emails > le domaine > Créer un
-   compte). Elle reçoit les emails des quatre fournisseurs. Ne pas utiliser la boîte
+   compte), sur le compte OVH historique de l'agence. Elle reçoit les emails des
+   quatre fournisseurs. Ne pas utiliser la boîte
    personnelle d'un gérant : les comptes doivent rester à l'agence.
 2. **Choisir un gestionnaire de mots de passe** partagé (Bitwarden, Proton Pass ou
    celui déjà en usage). Chaque mot de passe et chaque code de secours y va, jamais
@@ -46,26 +50,26 @@ l'installation du pilote.
    dans le gestionnaire de mots de passe.
 4. **Avoir sous la main** : raison sociale, SIRET, numéro de TVA, adresse du siège,
    téléphone, carte bancaire de l'entreprise.
-5. **Deux domaines à acheter chez Gandi**, au nom de l'organisation AUSCII, avec
-   renouvellement automatique :
+5. **Deux domaines à acheter chez OVH**, sur le compte dédié à l'outil, au nom
+   d'AUSCII, avec renouvellement automatique :
 
-   | Domaine               | Rôle                                                              | Noms utilisés                                                        |
-   | --------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------- |
-   | `auscii.site`         | Domaine technique : l'outil et l'envoi des emails (Resend)        | `deploy.auscii.site`, expéditeur `no-reply@auscii.site`              |
-   | `auscii-preview.site` | Domaine des préproductions : aperçus des zips et préprods clients | `apercu.auscii-preview.site`, `<client>.preview.auscii-preview.site` |
+   | Domaine             | Rôle                                                              | Noms utilisés                                                    |
+   | ------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
+   | `auscii.fr`         | Domaine technique : l'outil et l'envoi des emails (Resend)        | `deploy.auscii.fr`, expéditeur `no-reply@auscii.fr`              |
+   | `auscii-preview.fr` | Domaine des préproductions : aperçus des zips et préprods clients | `apercu.auscii-preview.fr`, `<client>.preview.auscii-preview.fr` |
 
    Pourquoi deux : un aperçu ou une préproduction exécute le code (HTML, JavaScript)
    envoyé par le client. Sous le même domaine que l'outil, ce code pourrait poser des
-   cookies sur `auscii.site` et contourner la protection des sessions des gérants. Un
+   cookies sur `auscii.fr` et contourner la protection des sessions des gérants. Un
    domaine à part supprime ce risque ; l'installation du pilote refuse d'ailleurs deux
-   noms sous le même domaine. `auscii.com` reste chez OVH avec les emails et n'est
-   jamais touché.
+   noms sous le même domaine. `auscii.com` reste sur le compte OVH historique avec
+   les emails et n'est jamais touché.
 
 ### Ce qu'on doit avoir à la fin
 
 | Service   | Pour l'outil (Paramètres > Intégrations)                       | Accès nominatif du contact technique |
 | --------- | -------------------------------------------------------------- | ------------------------------------ |
-| Gandi     | Jeton personnel (PAT), identifiant d'organisation              | Membre de l'organisation             |
+| OVH       | Application key, application secret, consumer key              | Utilisateur du compte dédié          |
 | Scaleway  | Clé secrète d'une application IAM, identifiant du projet       | Membre IAM de l'organisation         |
 | GitHub    | Nom de l'organisation, App ID, Installation ID, clé privée PEM | Owner de l'organisation              |
 | Resend    | Clé API à accès complet                                        | Membre de l'équipe                   |
@@ -73,100 +77,111 @@ l'installation du pilote.
 
 ---
 
-## 1. Gandi (domaines et DNS)
+## 1. OVH (domaines et DNS)
 
-**Rôle dans l'outil** : vérifier la disponibilité des domaines, les acheter après
-confirmation, écrire les enregistrements DNS (LiveDNS). L'agence est propriétaire
-de tous les domaines achetés.
+**Rôle dans l'outil** : vérifier la disponibilité et le prix des domaines, les
+acheter après confirmation, écrire les enregistrements DNS, créer l'adresse de
+contact des sites (`contact@client.fr`, redirection gratuite d'OVH). L'agence est
+titulaire de tous les domaines achetés.
+
+**Pourquoi un compte à part** : AUSCII a déjà un compte OVH, celui d'`auscii.com`
+et de ses emails. L'outil n'y a pas accès : il reçoit un **compte OVH dédié**, au
+nom d'AUSCII. Une clé d'API ne voit que les services de son compte ; même en cas
+de bug ou de fuite des clés, `auscii.com` reste hors d'atteinte. L'outil refuse en
+plus tout achat et toute écriture sur `auscii.com` (Paramètres > Agence, « Domaines
+protégés »).
 
 **Durée** : 45 minutes, dont l'achat des deux domaines.
 
-### 1.1 Compte et organisation (le gérant)
+### 1.1 Compte dédié (le gérant)
 
-1. Sur gandi.net, **Créer un compte** avec la boîte technique. Choisir un nom
-   d'utilisateur neutre (par exemple `auscii`), un mot de passe fort, valider l'email.
-2. Activer la double authentification : menu utilisateur (en haut à droite) >
-   **Paramètres du compte** > **Sécurité** > Authentification à deux facteurs >
-   application d'authentification. Noter les codes de secours.
-3. Créer l'organisation de l'entreprise : menu **Organisations** > **Créer une
-   organisation** > type « Entreprise » : raison sociale, SIRET ou TVA, adresse,
-   téléphone. C'est cette organisation qui possède les domaines et qui est facturée.
-   Le compte personnel créé à l'étape 1 devient son administrateur.
-4. Moyen de paiement : dans l'organisation, **Facturation** > **Moyens de
-   paiement** > ajouter la carte de l'entreprise. Gandi propose aussi un compte
-   prépayé : inutile ici, le renouvellement automatique se sert sur la carte.
+1. Sur ovhcloud.com (France), **Créer un compte** : type **Entreprise**, adresse
+   email de la boîte technique, raison sociale, **SIREN**, adresse du siège,
+   téléphone. Le compte reçoit un identifiant du type `ab12345-ovh` : le noter dans
+   le gestionnaire de mots de passe.
+   - Ne pas réutiliser le compte d'`auscii.com`, ni s'y connecter pendant ce guide.
+   - Le SIREN est indispensable : le titulaire d'un domaine acheté par l'outil est
+     ce compte, et l'AFNIC exige le SIREN pour qu'une société soit titulaire d'un
+     `.fr`. Le vérifier dans **Mon compte** > **Mes informations**.
+2. Double authentification : **Mon compte** > **Sécurité** > **Double
+   authentification** > application d'authentification. Noter les codes de
+   secours.
+3. Moyen de paiement : **Mon compte** > **Moyens de paiement** > ajouter la carte
+   de l'entreprise (ou un prélèvement SEPA) et le définir **par défaut**. L'outil
+   paie ses achats avec lui, sans intervention ; sans moyen par défaut, il refuse
+   d'acheter.
 
-### 1.2 Inviter le contact technique (le gérant)
+### 1.2 Accès du contact technique (le gérant)
 
-1. Le contact technique crée son propre compte Gandi s'il n'en a pas (avec son
-   adresse à lui).
-2. Dans l'organisation : **Équipe** (ou « Utilisateurs et rôles ») > **Ajouter un
-   membre** > saisir le nom d'utilisateur ou l'email du contact technique.
-3. Lui donner les droits complets sur les domaines et LiveDNS. Le rôle
-   « Administrateur » de l'organisation est le plus simple ; l'alternative est un
-   rôle personnalisé avec au moins : voir et renouveler les domaines, acheter des
-   domaines, gérer la configuration technique des domaines, gérer LiveDNS.
-4. Le contact technique accepte l'invitation depuis son email.
+OVH ne rattache pas un autre compte OVH à celui-ci : on crée un **utilisateur**
+du compte dédié pour le contact technique.
+
+1. **Mon compte** > **Gestion des utilisateurs** (ou « Identités et accès (IAM) »
+   > **Utilisateurs locaux**) > **Ajouter un utilisateur** : identifiant
+   > `contact-technique`, son email, groupe ou privilège **Administrateur**.
+2. Le contact technique se connecte avec l'identifiant du compte suivi de son nom
+   d'utilisateur (`ab12345-ovh/contact-technique`) et active sa propre double
+   authentification.
 
 ### 1.3 Acheter les deux domaines (le gérant, guidé)
 
-1. Barre de recherche Gandi : saisir `auscii.site`, vérifier qu'il est disponible,
-   l'ajouter au panier. Faire de même pour `auscii-preview.site`. Les deux passent
-   dans la même commande.
-2. Au paiement, vérifier pour **chacun des deux** que **le propriétaire est
-   l'organisation AUSCII**, pas le compte personnel, et que le renouvellement
-   automatique est activé.
-3. Laisser les serveurs de noms par défaut (LiveDNS) sur les deux. L'outil écrira
-   les enregistrements dedans (préproductions, domaine d'envoi).
-4. Une fois les domaines actifs, créer à la main les deux enregistrements du pilote,
+1. Sur le site d'OVH, **connecté au compte dédié**, rechercher `auscii.fr`, puis
+   `auscii-preview.fr`, et les ajouter au même panier (environ 7,79 € TTC par an
+   chacun).
+2. À la commande : titulaire = le compte dédié (AUSCII), **DNS OVHcloud** (zone DNS
+   incluse), pas d'hébergement ni d'offre email. Renouvellement automatique activé
+   (**Mon compte** > **Services** > le domaine > **Renouvellement automatique**).
+3. Une fois les domaines actifs, créer à la main les deux enregistrements du pilote,
    avec l'adresse IP du VPS pilote (voir la section Scaleway) et le TTL par défaut :
-   - dans `auscii.site` > **Enregistrements DNS** > **Ajouter** : type `A`, nom
-     `deploy` ;
-   - dans `auscii-preview.site` > **Enregistrements DNS** > **Ajouter** : type `A`,
-     nom `apercu`.
+   **Web Cloud** > **Noms de domaine** > le domaine > **Zone DNS** > **Ajouter une
+   entrée** > type `A` :
+   - dans `auscii.fr` : sous-domaine `deploy` ;
+   - dans `auscii-preview.fr` : sous-domaine `apercu`.
 
-   Sans eux, le pilote ne peut pas obtenir ses certificats HTTPS. Les noms des
-   préproductions clients (`<client>.preview.auscii-preview.site`) sont créés par
-   l'outil, un par site : rien à faire à la main.
+   Si un enregistrement `A` ou `AAAA` existe déjà sur ces noms (page de parking
+   d'OVH), le supprimer. Sans eux, le pilote ne peut pas obtenir ses certificats
+   HTTPS. Les noms des préproductions clients
+   (`<client>.preview.auscii-preview.fr`) sont créés par l'outil, un par site :
+   rien à faire à la main.
 
-### 1.4 Jeton pour l'outil (le contact technique, connecté avec la boîte technique)
+### 1.4 Clés d'API pour l'outil (le contact technique, connecté au compte dédié)
 
-Le jeton est lié à l'utilisateur qui le crée. Pour qu'il ne dépende pas du contact
-technique, le créer **connecté avec le compte de la boîte technique** (celui de
-l'étape 1.1), pas avec le compte nominatif.
+Les clés sont liées au compte qui les crée. Les créer **connecté avec
+l'identifiant du compte dédié** (`ab12345-ovh`, boîte technique), pas avec
+l'utilisateur nominatif du contact technique, et jamais sur le compte
+d'`auscii.com`.
 
-1. Menu utilisateur > **Paramètres du compte** > **Sécurité** > **Jetons d'accès
-   personnels (PAT)** > **Créer un jeton**.
-2. Nom : `auscii-deploy`. **Organisation liée** : l'organisation AUSCII (pas le compte
-   personnel). Durée : la plus longue possible (un an), noter la date d'expiration
-   dans l'agenda de l'agence.
-3. Droits, au minimum :
-   - Voir et renouveler les domaines
-   - Acheter des domaines
-   - Gérer la configuration technique des domaines
-   - Gérer les enregistrements LiveDNS
-4. Copier le jeton : il n'est **affiché qu'une fois**. Le ranger dans le gestionnaire
-   de mots de passe puis le coller dans l'outil, Paramètres > Intégrations > Gandi >
-   « Personal Access Token ». Cliquer **Tester** : l'outil affiche le compte et la
-   liste des organisations avec leur identifiant.
-5. Recopier l'identifiant de l'organisation AUSCII dans le champ « Identifiant
-   d'organisation (sharing_id) », **Enregistrer**, retester.
-6. Paramètres > Agence : domaine technique `auscii.site`, domaine des
-   préproductions `auscii-preview.site` (le sous-domaine reste `preview`),
-   identifiant d'organisation, et le
-   **contact propriétaire complet** (raison sociale, prénom, nom, email, téléphone au
-   format `+33.612345678`, adresse, code postal, ville, pays). Gandi refuse tout achat
-   avec un contact incomplet.
+1. Ouvrir <https://auth.eu.ovhcloud.com/api/createToken>, se connecter au compte
+   dédié.
+2. Nom de l'application `auscii-deploy`, description « Outil de déploiement des
+   sites clients », validité **Unlimited**.
+3. Droits : ajouter **uniquement** les lignes du tableau « Créer les clés d'API »
+   de la section OVH de `runbook.md` (méthode puis chemin, par exemple `GET` et
+   `/domain/*`). Aucun droit en écriture sur `/me`.
+4. **Create keys** : la page affiche l'**application key**, l'**application
+   secret** et la **consumer key**, **une seule fois**. Les ranger dans le
+   gestionnaire de mots de passe, puis les coller dans l'outil, Paramètres >
+   Services connectés > OVH. **Enregistrer**, **Tester la connexion** : l'outil
+   affiche l'identifiant du compte, qui doit être celui du compte **dédié**.
+5. Paramètres > Agence : domaine technique `auscii.fr`, domaine des préproductions
+   `auscii-preview.fr` (le sous-domaine reste `preview`), email de contact
+   technique, et **Domaines protégés** contenant `auscii.com`.
 
 ### 1.5 Pièges
 
-- Un jeton créé « sur le compte personnel » au lieu de l'organisation ne voit pas
-  les domaines de l'agence : le test réussit mais la liste des organisations est
-  vide ou l'achat échoue.
-- L'expiration du jeton coupe les achats et le DNS sans prévenir. Mettre un rappel
-  un mois avant. La rotation est décrite dans `runbook.md`.
-- Ne jamais transférer `auscii.com` chez Gandi « pour simplifier » : les emails de
-  l'agence en dépendent.
+- Des clés créées sur le compte d'`auscii.com` donneraient à l'outil la main sur les
+  emails de l'agence : toujours vérifier l'identifiant affiché par **Tester la
+  connexion**.
+- Sans SIREN sur le compte, OVH refuse l'achat d'un `.fr` : l'outil affiche le
+  refus, rien n'est payé.
+- Sans moyen de paiement par défaut valide, l'outil refuse d'acheter ; une carte
+  expirée laisse une commande « non payée » à régler dans **Mon compte** >
+  **Commandes**.
+- Les clés à validité illimitée restent actives tant qu'on ne les supprime pas : en
+  cas de doute, les révoquer (**Mon compte** > **Gestion des API**) et en recréer.
+  La rotation est décrite dans `runbook.md`.
+- Ne jamais déplacer `auscii.com` sur le compte dédié « pour simplifier » : les
+  emails de l'agence en dépendent.
 
 ---
 
@@ -238,10 +253,10 @@ Le serveur qui héberge l'outil lui-même se commande à la main, une seule fois
 1. Menu **Project** > **SSH keys** > ajouter la clé publique SSH du contact
    technique (celle de son poste), pour l'installation.
 2. **Instances** > **Create Instance** : zone `fr-par-1` (ou `fr-par-2`), offre
-   `DEV1-M` ou équivalent (2 vCPU, 4 Go), image **Debian 12 (Bookworm)**, disque
+   `DEV1-M` (3 vCPU, 4 Go), image **Debian 12 (Bookworm)**, disque
    40 Go, IP publique IPv4 routée, la clé SSH ci-dessus. Nom : `auscii-pilot`.
 3. Noter l'adresse IP publique : c'est la valeur des enregistrements `A deploy`
-   (dans `auscii.site`) et `A apercu` (dans `auscii-preview.site`) chez Gandi
+   (dans `auscii.fr`) et `A apercu` (dans `auscii-preview.fr`) chez OVH
    (section 1.3). L'installation elle-même est décrite dans `runbook.md`.
 
 ### 2.5 Sauvegardes (le contact technique)
@@ -331,7 +346,7 @@ l'agence.
 2. Remplir :
    - **GitHub App name** : `auscii-deploy` (le nom doit être unique sur tout GitHub ;
      si refusé, `auscii-deploy-app`) ;
-   - **Homepage URL** : l'adresse du pilote, `https://deploy.auscii.site` ;
+   - **Homepage URL** : l'adresse du pilote, `https://deploy.auscii.fr` ;
    - **Callback URL** : vide ; laisser décochées les options d'autorisation
      utilisateur ;
    - **Webhook** : **décocher « Active »** (l'outil n'en a pas besoin, et un webhook
@@ -371,7 +386,7 @@ l'agence.
 ## 4. Resend (emails des formulaires et alertes)
 
 **Rôle dans l'outil** : envoyer les messages des formulaires de contact des sites
-clients et les alertes à l'agence. L'expéditeur est `no-reply@auscii.site` (le domaine technique).
+clients et les alertes à l'agence. L'expéditeur est `no-reply@auscii.fr` (le domaine technique).
 
 **Durée** : 20 minutes, plus l'attente de la vérification du domaine.
 
@@ -384,8 +399,8 @@ clients et les alertes à l'agence. L'expéditeur est `no-reply@auscii.site` (le
 3. Resend organise tout par **équipe** (« team »). Renommer l'équipe créée par
    défaut : **Settings** > **Team** > nom `AUSCII`.
 4. Plan : le plan gratuit couvre 3 000 emails par mois, 100 par jour, un domaine
-   d'envoi. Un seul domaine suffit : `auscii.site`, le domaine technique, sert pour
-   tous les sites. `auscii-preview.site` n'envoie jamais d'email.
+   d'envoi. Un seul domaine suffit : `auscii.fr`, le domaine technique, sert pour
+   tous les sites. `auscii-preview.fr` n'envoie jamais d'email.
    Passer au plan Pro (quelques dizaines d'euros par mois) le jour où la limite
    quotidienne bloque des messages : **Settings** > **Billing**, carte de
    l'entreprise.
@@ -407,8 +422,8 @@ accès.
 technique>>`. **Enregistrer**, **Tester**.
 3. Ne pas ajouter le domaine à la main dans Resend. Dans l'outil, cliquer
    **Configurer le domaine d'envoi** : l'outil déclare le domaine technique chez
-   Resend (région Europe), écrit les enregistrements SPF et DKIM dans LiveDNS chez
-   Gandi, puis demande la vérification. Relancer le bouton après quelques minutes
+   Resend (région Europe), écrit les enregistrements SPF et DKIM dans la zone DNS
+   OVH du domaine technique, puis demande la vérification. Relancer le bouton après quelques minutes
    jusqu'à l'état « vérifié ».
 4. **Envoyer un email de test** : le message arrive à l'adresse de l'admin connecté.
 5. Paramètres > Agence > **Email des alertes** : l'adresse qui reçoit les alertes
@@ -418,8 +433,8 @@ technique>>`. **Enregistrer**, **Tester**.
 
 - Une clé « Sending access » suffit à envoyer mais pas à configurer le domaine : le
   bouton « Configurer le domaine d'envoi » échouerait. Prendre **Full access**.
-- La vérification échoue tant que Gandi n'est pas configuré dans l'outil (les
-  enregistrements DNS ne peuvent pas être écrits). Faire Gandi avant Resend.
+- La vérification échoue tant qu'OVH n'est pas configuré dans l'outil (les
+  enregistrements DNS ne peuvent pas être écrits). Faire OVH avant Resend.
 - Le plafond de 100 emails par jour du plan gratuit compte les alertes et les tests.
 
 ---
@@ -437,20 +452,20 @@ un rapport coûte quelques centimes.
 
 ## 6. Ordre recommandé et vérification finale
 
-L'ordre évite les dépendances : Gandi avant Resend (DNS), Scaleway avant l'installation
+L'ordre évite les dépendances : OVH avant Resend (DNS), Scaleway avant l'installation
 du pilote (IP), GitHub avant l'installation (images).
 
 1. Boîte technique, gestionnaire de mots de passe.
-2. Gandi : compte, organisation, les deux domaines (`auscii.site` et
-   `auscii-preview.site`).
+2. OVH : compte dédié, moyen de paiement par défaut, les deux domaines (`auscii.fr`
+   et `auscii-preview.fr`).
 3. Scaleway : compte, application, VPS du pilote. Enregistrements `A deploy` et
-   `A apercu` chez Gandi avec l'IP obtenue.
+   `A apercu` chez OVH avec l'IP obtenue.
 4. GitHub : organisation, transfert du dépôt, jeton `read:packages`, GitHub App.
 5. Installation du pilote (`runbook.md`, « Installation à blanc ») : nom de l'outil
-   `deploy.auscii.site`, nom des aperçus `apercu.auscii-preview.site`.
-6. Dans l'outil : Gandi, Scaleway, GitHub, Resend, Anthropic, chaque fois avec
-   **Tester** vert. Puis clé SSH du pilote, domaine d'envoi Resend, contact
-   propriétaire et email des alertes.
+   `deploy.auscii.fr`, nom des aperçus `apercu.auscii-preview.fr`.
+6. Dans l'outil : OVH, Scaleway, GitHub, Resend, Anthropic, chaque fois avec
+   **Tester** vert. Puis clé SSH du pilote, domaine d'envoi Resend, domaines
+   protégés et email des alertes.
 
 Vérification finale, à faire ensemble :
 
@@ -459,9 +474,11 @@ Vérification finale, à faire ensemble :
       mots de passe.
 - [ ] Le contact technique se connecte partout avec son propre identifiant.
 - [ ] Les cinq boutons **Tester** de Paramètres > Intégrations sont verts.
-- [ ] `auscii.site` et `auscii-preview.site` appartiennent à l'organisation AUSCII,
-      avec renouvellement automatique.
+- [ ] `auscii.fr` et `auscii-preview.fr` sont sur le compte OVH dédié, au nom
+      d'AUSCII, avec renouvellement automatique ; `auscii.com` n'y est pas.
+- [ ] **Tester la connexion** OVH affiche l'identifiant du compte dédié, et
+      `auscii.com` figure dans les domaines protégés.
 - [ ] Le domaine d'envoi Resend est « vérifié » et l'email de test est arrivé.
-- [ ] Les dates d'expiration (jeton Gandi, jeton GHCR) sont dans l'agenda de l'agence.
+- [ ] Les dates d'expiration (jeton GHCR) sont dans l'agenda de l'agence.
 - [ ] Un premier site de test passe le parcours complet : domaine, préproduction,
       production, formulaire reçu.

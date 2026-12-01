@@ -13,7 +13,7 @@ export default async function AgencyPage() {
     <>
       <PageHeader
         title="Agence"
-        description="Domaine technique, offre serveur par défaut, contact Gandi et seuils de capacité."
+        description="Domaine technique, serveurs, propriétaire des noms de domaine et limites de remplissage des serveurs."
       />
       <AgencyForm settings={settings} demoForced={env().DEMO_MODE} />
     </>

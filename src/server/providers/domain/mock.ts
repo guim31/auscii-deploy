@@ -8,6 +8,7 @@ import type {
   OwnedDomain,
 } from "../types";
 import { hashInt, sleep } from "../mock-utils";
+import { OVH_MX } from "./ovh";
 
 const PRICES: Record<string, number> = {
   fr: 12.5,
@@ -21,8 +22,9 @@ const PRICES: Record<string, number> = {
 const TAKEN = ["google", "auscii", "leboncoin", "orange", "sncf", "amazon", "apple", "test"];
 
 const orders = new Map<string, { fqdn: string; createdAt: number }>();
-const owned = new Set<string>(["auscii.site"]);
+const owned = new Set<string>(["auscii.fr"]);
 const zones = new Map<string, DnsRecord[]>();
+const forwards = new Map<string, string>();
 
 function splitFqdn(fqdn: string): { label: string; tld: string } {
   const parts = fqdn.toLowerCase().split(".");
@@ -36,14 +38,15 @@ function isValidName(fqdn: string): boolean {
 }
 
 export class MockDomainProvider implements DomainProvider {
-  readonly name = "mock-gandi";
+  readonly name = "mock-registrar";
+  readonly mailServers = OVH_MX;
 
   async check(fqdn: string): Promise<DomainAvailability> {
     await sleep(600 + hashInt(fqdn, 400));
     const { label, tld } = splitFqdn(fqdn);
     if (!label || !tld) return { fqdn, available: false, reason: "Nom de domaine invalide" };
     if (owned.has(fqdn.toLowerCase()))
-      return { fqdn, available: false, reason: "Déjà dans votre compte Gandi" };
+      return { fqdn, available: false, reason: "Déjà dans votre compte OVH" };
     const price = PRICES[tld];
     if (!price) return { fqdn, available: false, reason: `Extension .${tld} non prise en charge` };
     const taken = TAKEN.some((t) => label === t) || label.length < 3 || hashInt(fqdn, 10) === 0;
@@ -71,7 +74,7 @@ export class MockDomainProvider implements DomainProvider {
       throw new Error(`Le prix a changé : ${price} € au lieu de ${opts.expectedPrice} € confirmés`);
     const orderId = `mock-order-${hashInt(fqdn, 100000)}`;
     orders.set(orderId, { fqdn, createdAt: Date.now() });
-    return { orderId, status: "pending", message: "Commande enregistrée chez Gandi" };
+    return { orderId, status: "pending", message: "Commande enregistrée chez OVH" };
   }
 
   async getOrder(orderId: string): Promise<DomainOrder> {
@@ -124,6 +127,16 @@ export class MockDomainProvider implements DomainProvider {
       current.filter((r) => !removed.includes(r)),
     );
     return removed.map((r) => r.type);
+  }
+
+  async setMailForward(fqdn: string, local: string, destination: string): Promise<void> {
+    await sleep(700);
+    forwards.set(`${local}@${fqdn}`.toLowerCase(), destination);
+  }
+
+  /** Test helper. */
+  static _forwards(): Map<string, string> {
+    return forwards;
   }
 
   /** Test helper. */

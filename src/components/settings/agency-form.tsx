@@ -33,30 +33,23 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
     agencyName: settings.agencyName,
     alertEmail: settings.alertEmail,
     techDomain: settings.techDomain,
+    protectedDomains: (settings.protectedDomains ?? []).join(", "),
     previewDomain: settings.previewDomain ?? "",
     previewSubdomain: settings.previewSubdomain,
     confirmPreviewChange: "",
     defaultOffer: settings.defaultOffer,
     defaultZone: settings.defaultZone,
-    gandiOrganizationId: settings.gandiContact.organizationId,
-    gandiEmail: settings.gandiContact.email,
-    gandiOrgName: settings.gandiContact.orgName,
-    gandiGivenName: settings.gandiContact.givenName,
-    gandiFamilyName: settings.gandiContact.familyName,
-    gandiPhone: settings.gandiContact.phone,
-    gandiStreet: settings.gandiContact.street,
-    gandiZip: settings.gandiContact.zip,
-    gandiCity: settings.gandiContact.city,
-    gandiCountry: settings.gandiContact.country,
-    gandiSiren: settings.gandiContact.siren ?? "",
+    contactEmail: settings.domainContact.email,
     diskUsedPctMax: String(settings.capacity.diskUsedPctMax),
     ramUsedPctMax: String(settings.capacity.ramUsedPctMax),
     loadPerVcpuMax: String(settings.capacity.loadPerVcpuMax),
     sitesHardCap: String(settings.capacity.sitesHardCap),
     warnPct: String(settings.capacity.warnPct),
   });
-  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setValues({ ...values, [k]: e.target.value });
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setValues((prev) => ({ ...prev, [k]: value }));
+  };
 
   function save() {
     startTransition(async () => {
@@ -85,8 +78,8 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
         <CardHeader>
           <CardTitle className="text-base">Identité et domaine technique</CardTitle>
           <CardDescription>
-            Le domaine technique (chez Gandi) porte l'outil (deploy.…) et l'adresse d'envoi des
-            emails. Les préproductions des clients doivent vivre sur un autre domaine, acheté pour
+            Le domaine technique (chez OVH) porte l'outil (deploy.…) et l'adresse d'envoi des
+            emails. Les aperçus privés des clients doivent vivre sur un autre domaine, acheté pour
             cet usage : le code des sites clients ne partage alors jamais les cookies de l'outil. Le
             domaine principal de l'agence n'est jamais modifié.
           </CardDescription>
@@ -105,7 +98,7 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
             value={values.alertEmail}
             onChange={set("alertEmail")}
             placeholder="contact@auscii.com"
-            hint="Reçoit les alertes : domaine qui expire, HTTPS en échec, déploiement en erreur."
+            hint="Reçoit les alertes : nom de domaine qui expire, connexion sécurisée en panne, mise en ligne en échec."
           />
           <Field
             id="techDomain"
@@ -115,19 +108,27 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
           />
           <Field
             id="previewDomain"
-            label="Domaine des préproductions"
+            label="Domaine des aperçus privés"
             value={values.previewDomain}
             onChange={set("previewDomain")}
-            placeholder="auscii-preview.site"
+            placeholder="auscii-preview.fr"
             hint={
               values.previewDomain
-                ? `Préproductions : client.${values.previewSubdomain}.${values.previewDomain}`
+                ? `Aperçus privés : client.${values.previewSubdomain}.${values.previewDomain}`
                 : `Vide : client.${values.previewSubdomain}.${values.techDomain} (déconseillé, même domaine que l'outil)`
             }
           />
           <Field
+            id="protectedDomains"
+            label="Domaines protégés"
+            value={values.protectedDomains}
+            onChange={set("protectedDomains")}
+            placeholder="auscii.com"
+            hint="Jamais achetés ni modifiés par l'outil (DNS, emails), refusés pour un site. auscii.com porte les emails de l'agence."
+          />
+          <Field
             id="previewSubdomain"
-            label="Sous-domaine de préproduction"
+            label="Sous-domaine des aperçus privés"
             value={values.previewSubdomain}
             onChange={set("previewSubdomain")}
           />
@@ -136,13 +137,14 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
               type="checkbox"
               className="mt-0.5 size-4"
               checked={values.confirmPreviewChange === "yes"}
-              onChange={(e) =>
-                setValues({ ...values, confirmPreviewChange: e.target.checked ? "yes" : "" })
-              }
+              onChange={(e) => {
+                const value = e.target.checked ? "yes" : "";
+                setValues((prev) => ({ ...prev, confirmPreviewChange: value }));
+              }}
             />
             <span className="text-muted-foreground">
-              Je sais que changer le domaine technique ou celui des préproductions casse les liens
-              de préproduction déjà envoyés : il faudra redéployer ces préproductions.
+              Je sais que changer le domaine technique ou celui des aperçus privés casse les liens
+              d'aperçu déjà envoyés : il faudra republier ces aperçus.
             </span>
           </label>
         </CardContent>
@@ -166,89 +168,25 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
             onChange={set("defaultZone")}
           />
           <Field
-            id="gandiOrganizationId"
-            label="Organisation Gandi (sharing_id)"
-            value={values.gandiOrganizationId}
-            onChange={set("gandiOrganizationId")}
-            hint="Propriétaire des domaines achetés"
-          />
-          <Field
-            id="gandiEmail"
-            label="Email de contact Gandi"
+            id="contactEmail"
+            label="Email de contact technique"
             type="email"
-            value={values.gandiEmail}
-            onChange={set("gandiEmail")}
+            value={values.contactEmail}
+            onChange={set("contactEmail")}
+            hint="Contact des certificats HTTPS des serveurs (Let's Encrypt)."
           />
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Propriétaire des domaines (contact Gandi)</CardTitle>
+          <CardTitle className="text-base">Titulaire des domaines</CardTitle>
           <CardDescription>
-            L'agence est le propriétaire légal des domaines achetés. Ces coordonnées sont transmises
-            à Gandi à chaque achat ; tous les champs sont obligatoires pour acheter.
+            Les domaines sont achetés chez OVH, au nom de l'agence : le titulaire est le compte OVH
+            de l'agence. Sa raison sociale, son adresse et son SIREN (exigé pour un domaine en .fr)
+            se règlent dans l'espace client OVH, rubrique « Mon compte ». Les achats sont payés avec
+            le moyen de paiement par défaut de ce compte.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <Field
-            id="gandiOrgName"
-            label="Raison sociale"
-            value={values.gandiOrgName}
-            onChange={set("gandiOrgName")}
-          />
-          <Field
-            id="gandiPhone"
-            label="Téléphone"
-            placeholder="+33.612345678"
-            value={values.gandiPhone}
-            onChange={set("gandiPhone")}
-            hint="Format international avec un point après l'indicatif"
-          />
-          <Field
-            id="gandiGivenName"
-            label="Prénom du contact"
-            value={values.gandiGivenName}
-            onChange={set("gandiGivenName")}
-          />
-          <Field
-            id="gandiFamilyName"
-            label="Nom du contact"
-            value={values.gandiFamilyName}
-            onChange={set("gandiFamilyName")}
-          />
-          <Field
-            id="gandiStreet"
-            label="Adresse"
-            value={values.gandiStreet}
-            onChange={set("gandiStreet")}
-          />
-          <Field
-            id="gandiZip"
-            label="Code postal"
-            value={values.gandiZip}
-            onChange={set("gandiZip")}
-          />
-          <Field
-            id="gandiCity"
-            label="Ville"
-            value={values.gandiCity}
-            onChange={set("gandiCity")}
-          />
-          <Field
-            id="gandiCountry"
-            label="Pays (code à 2 lettres)"
-            value={values.gandiCountry}
-            onChange={set("gandiCountry")}
-            maxLength={2}
-          />
-          <Field
-            id="gandiSiren"
-            label="SIREN de l'agence"
-            value={values.gandiSiren}
-            onChange={set("gandiSiren")}
-            hint="Exigé par l'AFNIC pour qu'une société soit titulaire d'un domaine en .fr."
-          />
-        </CardContent>
       </Card>
       <Card>
         <CardHeader>

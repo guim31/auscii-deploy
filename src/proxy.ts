@@ -21,6 +21,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // API routes check the session themselves; /apercu serves signed previews (no session).
-  matcher: ["/((?!api/|_next/|apercu/|favicon\\.ico$).*)"],
+  // API routes check the session themselves; /apercu serves signed previews (no session);
+  // the logo and tab icon must load on the login page.
+  matcher: ["/((?!api/|_next/|apercu/|brand/|favicon\\.ico$|icon\\.png$).*)"],
 };

@@ -184,7 +184,8 @@ export async function analyzeSite(
   if (!hasIndex)
     issues.push({
       level: "error",
-      message: "Aucun index.html à la racine de l'archive ni dans un de ses dossiers.",
+      message:
+        "Aucune page d'accueil (index.html) dans le fichier .zip : vérifiez que c'est bien le dossier du site.",
     });
 
   const tooLarge: ExtractedFile[] = [];
@@ -264,16 +265,30 @@ export async function analyzeSite(
   }
 
   const noTitle = pages.filter((p) => !p.title).length;
-  if (noTitle) issues.push({ level: "warn", message: `${noTitle} page(s) sans balise <title>.` });
+  if (noTitle)
+    issues.push({
+      level: "warn",
+      message: `${noTitle} page(s) sans titre (balise <title>) : c'est le titre affiché par Google et dans l'onglet.`,
+    });
   const noDesc = pages.filter((p) => !p.description).length;
   if (pages.length && noDesc === pages.length)
-    issues.push({ level: "info", message: "Aucune meta description trouvée." });
+    issues.push({ level: "info", message: "Aucune description pour Google (meta description)." });
   const noAlt = pages.reduce((n, p) => n + p.imagesWithoutAlt, 0);
-  if (noAlt) issues.push({ level: "warn", message: `${noAlt} image(s) sans attribut alt.` });
+  if (noAlt)
+    issues.push({
+      level: "warn",
+      message: `${noAlt} image(s) sans description pour les personnes malvoyantes (attribut alt).`,
+    });
   if (brokenLinks.length)
-    issues.push({ level: "warn", message: `${brokenLinks.length} lien(s) interne(s) cassé(s).` });
+    issues.push({
+      level: "warn",
+      message: `${brokenLinks.length} lien(s) vers une page qui n'existe pas.`,
+    });
   if (largeFiles.length)
-    issues.push({ level: "warn", message: `${largeFiles.length} fichier(s) de plus de 5 Mo.` });
+    issues.push({
+      level: "warn",
+      message: `${largeFiles.length} fichier(s) de plus de 5 Mo : le site sera lent à afficher.`,
+    });
   if (tooLarge.length)
     issues.push({
       level: "warn",
@@ -329,7 +344,7 @@ function formIssues(forms: FormInfo[]): Analysis["issues"] {
   if (unwired.length) {
     issues.push({
       level: "warn",
-      message: `${unwired.length} formulaire(s) n'envoient pas vers ${FORMS_ENDPOINT} : les messages ne seront pas reçus. Utilisez « Corriger les formulaires ».`,
+      message: `${unwired.length} formulaire(s) n'envoient pas vers l'outil : les messages des visiteurs seraient perdus.`,
     });
   } else if (toTest.length) {
     issues.push({
@@ -370,7 +385,7 @@ export function withIntakeNotes(analysis: Analysis, notes: Partial<IntakeNotes>)
   if (notes.strippedRoot)
     extra.push({
       level: "info",
-      message: `Dossier du site retenu dans l'archive : ${notes.strippedRoot}/`,
+      message: `Dossier du site trouvé dans le fichier .zip : ${notes.strippedRoot}/`,
     });
   if (notes.otherRoots?.length)
     extra.push({

@@ -21,14 +21,14 @@ export function SshKeysCard({ publicKey }: { publicKey: string }) {
     if (
       publicKey &&
       !confirm(
-        "Une clé existe déjà. En générer une nouvelle rendra les serveurs déjà installés inaccessibles tant que leur fichier authorized_keys n'est pas mis à jour. Continuer ?",
+        "Une clé existe déjà. Si vous en créez une nouvelle, l'outil ne pourra plus accéder aux serveurs déjà installés tant que la nouvelle clé publique n'y est pas ajoutée (fichier authorized_keys). Continuer ?",
       )
     )
       return;
     startTransition(async () => {
       const res = await generateSshKeysAction();
       if (!res.ok) return void toast.error(res.error);
-      toast.success(`Paire de clés générée (${res.fingerprint})`);
+      toast.success(`Nouvelle clé créée (empreinte ${res.fingerprint})`);
       router.refresh();
     });
   }
@@ -37,7 +37,7 @@ export function SshKeysCard({ publicKey }: { publicKey: string }) {
     startTransition(async () => {
       const res = await importSshKeyAction(privateKey);
       if (!res.ok) return void toast.error(res.error);
-      toast.success(`Clé importée (${res.fingerprint})`);
+      toast.success(`Clé importée (empreinte ${res.fingerprint})`);
       setPrivateKey("");
       setShowImport(false);
       router.refresh();
@@ -48,7 +48,7 @@ export function SshKeysCard({ publicKey }: { publicKey: string }) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <KeyRoundIcon className="size-4" /> SSH du pilote
+          <KeyRoundIcon className="size-4" /> Clé d'accès aux serveurs
           {publicKey ? (
             <Badge variant="success">Clé prête</Badge>
           ) : (
@@ -56,8 +56,9 @@ export function SshKeysCard({ publicKey }: { publicKey: string }) {
           )}
         </CardTitle>
         <CardDescription>
-          Paire de clés avec laquelle l'outil pilote les serveurs. La clé privée reste chiffrée en
-          base ; la clé publique est installée sur chaque serveur par le script d'installation.
+          L'outil utilise cette clé pour se connecter aux serveurs et y publier les sites (clé SSH).
+          La partie privée reste chiffrée dans l'outil. La partie publique est installée sur chaque
+          serveur par le script d'installation.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
@@ -74,7 +75,7 @@ export function SshKeysCard({ publicKey }: { publicKey: string }) {
                     .writeText(publicKey)
                     .then(() => toast.success("Clé publique copiée"))
                 }
-                title="Copier"
+                title="Copier la clé publique"
               >
                 <CopyIcon />
               </Button>
@@ -83,7 +84,7 @@ export function SshKeysCard({ publicKey }: { publicKey: string }) {
         )}
         {showImport && (
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="ssh-import">Clé privée OpenSSH existante</Label>
+            <Label htmlFor="ssh-import">Clé privée existante (format OpenSSH)</Label>
             <Textarea
               id="ssh-import"
               rows={5}
@@ -111,7 +112,7 @@ export function SshKeysCard({ publicKey }: { publicKey: string }) {
               </Button>
               <Button onClick={generate} disabled={pending} data-testid="generate-ssh-keys">
                 {pending && <Loader2Icon className="animate-spin" />}{" "}
-                {publicKey ? "Régénérer" : "Générer une paire de clés"}
+                {publicKey ? "Créer une nouvelle clé" : "Créer la clé"}
               </Button>
             </>
           )}

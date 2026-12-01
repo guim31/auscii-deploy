@@ -64,8 +64,8 @@ export async function alertIfExpiring(
     body: [
       `Le domaine ${fqdn} ${when} (${expiresAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}).`,
       autorenew
-        ? "Le renouvellement automatique est actif chez Gandi : vérifiez que le moyen de paiement est valide."
-        : "Le renouvellement automatique est désactivé : renouvelez le domaine chez Gandi avant l'échéance.",
+        ? "Le renouvellement automatique est actif chez OVH : vérifiez que le moyen de paiement est valide."
+        : "Le renouvellement automatique est désactivé : renouvelez le domaine chez OVH avant l'échéance.",
     ].join("\n"),
     isDemo,
   });

@@ -106,7 +106,7 @@ export function LaunchStep({
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <LockIcon className="size-4" /> 1. Préproduction
+            <LockIcon className="size-4" /> 1. Aperçu privé
             {stagingOk && <CheckCircle2Icon className="text-success size-4" />}
           </CardTitle>
           <CardDescription>
@@ -126,8 +126,8 @@ export function LaunchStep({
                 setStagingBusy(false);
                 if (s === "succeeded") {
                   setStagingOk(true);
-                  toast.success("Préproduction en ligne");
-                } else toast.error("La préproduction a échoué");
+                  toast.success("Aperçu privé prêt");
+                } else toast.error("La création de l'aperçu privé a échoué");
                 router.refresh();
               }}
             />
@@ -161,7 +161,7 @@ export function LaunchStep({
                 disabled={pending || stagingBusy || promoteBusy}
                 className="ml-auto"
               >
-                Redéployer
+                Republier l&apos;aperçu
               </Button>
             </div>
           ) : (
@@ -172,8 +172,8 @@ export function LaunchStep({
                 disabled={pending || stagingBusy || promoteBusy}
                 data-testid="deploy-staging"
               >
-                {pending ? <Loader2Icon className="animate-spin" /> : <LockIcon />} Déployer en
-                préproduction
+                {pending ? <Loader2Icon className="animate-spin" /> : <LockIcon />} Créer
+                l&apos;aperçu privé
               </Button>
             </div>
           )}
@@ -183,12 +183,12 @@ export function LaunchStep({
       <Card className={!stagingOk ? "opacity-60" : ""}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <GlobeIcon className="size-4" /> 2. Production
+            <GlobeIcon className="size-4" /> 2. Mise en ligne
             {liveOk && <CheckCircle2Icon className="text-success size-4" />}
           </CardTitle>
           <CardDescription>
-            Mise en ligne de la version relue sur {domain}, avec son certificat HTTPS. Le site
-            apparaît ensuite sur le tableau de bord.
+            Mise en ligne de la version relue sur {domain}, avec sa connexion sécurisée (cadenas).
+            Le site apparaît ensuite sur le tableau de bord.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -204,7 +204,7 @@ export function LaunchStep({
                 if (s === "succeeded") {
                   setLiveOk(true);
                   toast.success(`${domain} est en ligne`);
-                } else toast.error("La mise en production a échoué");
+                } else toast.error("La mise en ligne a échoué");
                 router.refresh();
               }}
             />
@@ -221,7 +221,7 @@ export function LaunchStep({
                 disabled={!stagingOk || pending || stagingBusy || promoteBusy}
                 data-testid="publish"
               >
-                <RocketIcon /> Publier en production
+                <RocketIcon /> Mettre en ligne
               </Button>
             )}
           </div>
@@ -231,10 +231,10 @@ export function LaunchStep({
       <Dialog open={confirm} onOpenChange={setConfirm}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Publier {domain} ?</DialogTitle>
+            <DialogTitle>Mettre {domain} en ligne ?</DialogTitle>
             <DialogDescription>
-              La version {version}, actuellement en préproduction, sera mise en ligne sur {domain}{" "}
-              et www.{domain}. Vous pourrez revenir à la version précédente à tout moment depuis la
+              La version {version}, actuellement en aperçu privé, sera mise en ligne sur {domain} et
+              www.{domain}. Vous pourrez revenir à la version précédente à tout moment depuis la
               page du site.
             </DialogDescription>
           </DialogHeader>
@@ -247,7 +247,7 @@ export function LaunchStep({
               disabled={pending || promoteBusy}
               data-testid="confirm-publish"
             >
-              <RocketIcon /> Publier
+              <RocketIcon /> Mettre en ligne
             </Button>
           </DialogFooter>
         </DialogContent>

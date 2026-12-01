@@ -34,7 +34,7 @@ export function RollbackButton({
       const res = await startRollbackAction(siteId, releaseId);
       setOpen(false);
       if (!res.ok) return void toast.error(res.error);
-      toast.success(`Retour à la version ${version} lancé`);
+      toast.success(`Retour à la version ${version} en cours`);
       router.push(`/sites/${siteId}?deployment=${res.deploymentId}`);
       router.refresh();
     });
@@ -48,15 +48,16 @@ export function RollbackButton({
         disabled={disabled || pending}
         data-testid={`rollback-${version}`}
       >
-        {pending ? <Loader2Icon className="animate-spin" /> : <HistoryIcon />} Remettre en ligne
+        {pending ? <Loader2Icon className="animate-spin" /> : <HistoryIcon />} Revenir à cette
+        version
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Revenir à la version {version} ?</DialogTitle>
             <DialogDescription>
-              La version {version} remplacera immédiatement la version en production. Aucune donnée
-              n'est perdue, les autres versions restent disponibles.
+              La version {version} remplacera immédiatement celle qui est en ligne. Rien n'est
+              supprimé : les autres versions restent disponibles.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

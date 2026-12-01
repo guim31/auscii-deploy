@@ -9,11 +9,11 @@ const SITE: Record<
   }
 > = {
   draft: { label: "Brouillon", variant: "outline" },
-  provisioning: { label: "Préparation", variant: "warning" },
-  ready: { label: "Prêt", variant: "secondary" },
-  preview: { label: "En préproduction", variant: "warning" },
+  provisioning: { label: "En préparation", variant: "warning" },
+  ready: { label: "Site à déposer", variant: "secondary" },
+  preview: { label: "À valider", variant: "warning" },
   live: { label: "En ligne", variant: "success" },
-  error: { label: "Erreur", variant: "destructive" },
+  error: { label: "Problème", variant: "destructive" },
 };
 
 const DEPLOY: Record<
@@ -41,7 +41,7 @@ export function DeployStatusBadge({ status }: { status: DeployStatus }) {
 
 export const DEPLOY_KIND_LABEL = {
   provision: "Préparation de l'hébergement",
-  deploy: "Préproduction",
-  promote: "Production",
-  rollback: "Retour arrière",
+  deploy: "Aperçu privé",
+  promote: "Mise en ligne",
+  rollback: "Retour à la version précédente",
 } as const;

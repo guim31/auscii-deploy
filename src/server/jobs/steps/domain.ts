@@ -13,9 +13,8 @@ function sleep(ms: number) {
 }
 
 function contactFrom(settings: Settings) {
-  const c = settings.gandiContact;
+  const c = settings.domainContact;
   return {
-    organizationId: c.organizationId || undefined,
     email: c.email,
     orgName: c.orgName || undefined,
     givenName: c.givenName || undefined,
@@ -57,7 +56,7 @@ export async function registerDomain(
   }
   if (!domain.orderId) {
     await log.info(
-      `Achat de ${domain.fqdn} chez Gandi (${domain.price?.toFixed(2) ?? "?"} ${domain.currency ?? "EUR"})`,
+      `Achat de ${domain.fqdn} chez OVH (${domain.price?.toFixed(2) ?? "?"} ${domain.currency ?? "EUR"})`,
     );
     domain = await prisma.domain.update({
       where: { id: domain.id },
@@ -86,7 +85,7 @@ export async function registerDomain(
       },
     });
   }
-  // Gandi usually registers within a couple of minutes; poll for up to 15 minutes.
+  // OVH usually delivers within minutes (up to an hour for some registries); poll for 15 minutes.
   for (let i = 0; i < ORDER_POLL_ATTEMPTS; i++) {
     if (i > 0) await sleep(providers.demo ? 200 : ORDER_POLL_DELAY_MS);
     const order = await providers.domain.getOrder(domain.orderId!);
@@ -106,13 +105,13 @@ export async function registerDomain(
     if (i % 4 === 0) await log.info(order.message ?? "Enregistrement en cours chez le registrar…");
   }
   throw new Error(
-    "Gandi n'a pas encore terminé l'enregistrement. Relancez cette étape dans quelques minutes : la commande n'est pas perdue.",
+    "OVH n'a pas encore terminé l'enregistrement. Relancez cette étape dans quelques minutes : la commande n'est pas perdue.",
   );
 }
 
 /**
  * Checks a domain declared as already owned (nothing to buy). When it is in
- * the Gandi account and served by LiveDNS, the tool writes its records;
+ * the OVH account and served by OVH's DNS, the tool writes its records;
  * otherwise (another registrar, other DNS) the records are shown to be
  * created by hand.
  */
@@ -124,7 +123,7 @@ export async function verifyOwnedDomain(
   const info = await providers.domain.getDomain(domain.fqdn);
   if (!info) {
     await log.warn(
-      `${domain.fqdn} n'est pas dans le compte Gandi de l'agence : les enregistrements DNS devront être créés chez son registrar actuel.`,
+      `${domain.fqdn} n'est pas dans le compte OVH de l'agence : les enregistrements DNS devront être créés chez son registrar actuel.`,
     );
     return { usesProviderDns: false };
   }
@@ -134,7 +133,7 @@ export async function verifyOwnedDomain(
   });
   if (!info.usesProviderDns)
     await log.warn(
-      `${domain.fqdn} n'utilise pas les serveurs DNS de Gandi (LiveDNS) : les enregistrements devront être créés chez son hébergeur DNS.`,
+      `${domain.fqdn} n'utilise pas les serveurs DNS d'OVH : les enregistrements devront être créés chez son hébergeur DNS.`,
     );
   return { usesProviderDns: info.usesProviderDns };
 }
@@ -154,8 +153,9 @@ export async function configureDns(
   log: Logger,
 ): Promise<Domain> {
   if (!server.ip) throw new Error(`Le serveur ${server.name} n'a pas d'adresse IP`);
-  // A new Gandi zone points www to a web redirection (CNAME) and may carry AAAA
-  // records: they would win over our A records (IPv6 visitors, certificates).
+  // A new OVH zone carries parking records (A, possibly AAAA) on the apex and
+  // www; AAAA or CNAME records would win over our A records (IPv6 visitors,
+  // certificates). The A records themselves are replaced by setRecords.
   for (const name of ["@", "www"] as const) {
     const removed = await providers.domain.deleteRecords(domain.fqdn, name, CONFLICTING[name]);
     if (removed.length > 0)

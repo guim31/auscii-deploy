@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CopyIcon, Loader2Icon, PlusIcon } from "lucide-react";
+import { CopyIcon, Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,10 +22,12 @@ export function AddServerDialog({
   script,
   sshReady,
   demo,
+  className,
 }: {
   script: string;
   sshReady: boolean;
   demo: boolean;
+  className?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -38,8 +40,10 @@ export function AddServerDialog({
     offer: "DEV1-S",
   });
   const [pending, startTransition] = useTransition();
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setForm({ ...form, [k]: e.target.value });
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setForm((prev) => ({ ...prev, [k]: value }));
+  };
 
   function copyScript() {
     navigator.clipboard.writeText(script).then(() => toast.success("Script copié"));
@@ -57,26 +61,31 @@ export function AddServerDialog({
 
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)} data-testid="add-server">
-        <PlusIcon /> Ajouter un serveur existant
-      </Button>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        data-testid="add-server"
+        className={className ?? "underline underline-offset-2"}
+      >
+        Déclarer un serveur loué à la main
+      </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent wide className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Ajouter un serveur existant</DialogTitle>
+            <DialogTitle>Déclarer un serveur loué à la main</DialogTitle>
             <DialogDescription>
-              Un VPS Debian 12 que vous avez créé vous-même. Lancez d'abord le script d'installation
-              en root, puis renseignez le serveur ici : l'outil vérifie la connexion SSH et relève
-              ses métriques.
+              Réservé à l&apos;équipe technique. Pour un serveur Debian 12 loué à la main chez un
+              hébergeur : lancez d&apos;abord le script d&apos;installation, puis renseignez le
+              serveur ici. L&apos;outil vérifie qu&apos;il peut s&apos;y connecter.
             </DialogDescription>
           </DialogHeader>
 
           {!sshReady && !demo && (
             <Alert variant="warning">
-              <AlertTitle>Clé SSH du pilote absente</AlertTitle>
+              <AlertTitle>Clé d&apos;accès aux serveurs pas encore créée</AlertTitle>
               <AlertDescription>
-                Générez-la dans Intégrations &gt; SSH avant de lancer le script : elle y est
-                incluse.
+                Créez-la dans Paramètres, Services connectés, avant de lancer le script : il
+                l&apos;installe sur le serveur.
               </AlertDescription>
             </Alert>
           )}
@@ -88,7 +97,7 @@ export function AddServerDialog({
                 <CopyIcon /> Copier
               </Button>
             </div>
-            <pre className="max-h-48 overflow-auto rounded-md bg-slate-950 p-3 font-mono text-xs text-slate-200">
+            <pre className="max-h-48 overflow-auto rounded-md bg-slate-950 p-3 font-mono text-xs whitespace-pre text-slate-200">
               {script}
             </pre>
             <p className="text-muted-foreground text-xs">
@@ -119,7 +128,7 @@ export function AddServerDialog({
               <Input id="srv-port" type="number" value={form.sshPort} onChange={set("sshPort")} />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="srv-vcpus">vCPU</Label>
+              <Label htmlFor="srv-vcpus">Processeurs (vCPU)</Label>
               <Input id="srv-vcpus" type="number" value={form.vcpus} onChange={set("vcpus")} />
             </div>
             <div className="flex flex-col gap-1.5">

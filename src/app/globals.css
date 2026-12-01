@@ -4,27 +4,31 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(0.985 0.002 250);
-  --foreground: oklch(0.16 0.01 260);
+  /* AUSCII brand: white, charcoal #2d2d2d, gold #c79b56 (auscii.com). */
+  --radius: 0.5rem;
+  --background: oklch(0.985 0.003 85);
+  --foreground: oklch(0.29 0 0);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.16 0.01 260);
+  --card-foreground: oklch(0.29 0 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.16 0.01 260);
-  --primary: oklch(0.42 0.16 262);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.955 0.005 250);
-  --secondary-foreground: oklch(0.22 0.01 260);
-  --muted: oklch(0.955 0.005 250);
-  --muted-foreground: oklch(0.5 0.01 260);
-  --accent: oklch(0.94 0.02 262);
-  --accent-foreground: oklch(0.22 0.01 260);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.9 0.005 250);
-  --input: oklch(0.9 0.005 250);
-  --ring: oklch(0.6 0.12 262);
-  --success: oklch(0.6 0.15 150);
-  --warning: oklch(0.75 0.16 70);
+  --popover-foreground: oklch(0.29 0 0);
+  --primary: oklch(0.29 0 0);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.965 0.008 85);
+  --secondary-foreground: oklch(0.29 0 0);
+  --muted: oklch(0.965 0.006 85);
+  --muted-foreground: oklch(0.5 0.008 70);
+  --accent: oklch(0.95 0.025 80);
+  --accent-foreground: oklch(0.29 0 0);
+  --brand: oklch(0.71 0.09 75);
+  --brand-strong: oklch(0.55 0.09 70);
+  --brand-soft: oklch(0.95 0.03 80);
+  --destructive: oklch(0.55 0.2 27);
+  --border: oklch(0.91 0.008 80);
+  --input: oklch(0.89 0.008 80);
+  --ring: oklch(0.71 0.09 75);
+  --success: oklch(0.55 0.12 155);
+  --warning: oklch(0.75 0.14 75);
 }
 
 @theme inline {
@@ -46,6 +50,9 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --radius-sm: calc(var(--radius) - 4px);
@@ -53,7 +60,9 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    var(--font-montserrat), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial,
+    sans-serif;
+  --font-display: var(--font-poppins), var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -63,5 +72,10 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
   }
 }

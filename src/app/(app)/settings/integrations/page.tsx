@@ -30,7 +30,7 @@ export default async function IntegrationsPage() {
   return (
     <>
       <PageHeader
-        title="Intégrations"
+        title="Services connectés"
         description="Les clés sont chiffrées en base et ne sont jamais renvoyées au navigateur. Un champ secret laissé vide garde la valeur enregistrée."
       />
       <div className="mb-4">

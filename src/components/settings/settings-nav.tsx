@@ -2,38 +2,75 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Building2Icon, HistoryIcon, PlugIcon, UserIcon, UsersIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
-  { href: "/settings/servers", label: "Serveurs" },
-  { href: "/settings/integrations", label: "Intégrations", admin: true },
-  { href: "/settings/agency", label: "Agence", admin: true },
-  { href: "/settings/users", label: "Utilisateurs", admin: true },
-  { href: "/settings/audit", label: "Journal des actions", admin: true },
-  { href: "/settings/account", label: "Mon compte" },
+  {
+    href: "/settings/agency",
+    label: "Agence",
+    hint: "Coordonnées, domaines, mode démo",
+    icon: Building2Icon,
+    admin: true,
+  },
+  {
+    href: "/settings/users",
+    label: "Utilisateurs",
+    hint: "Qui a accès à l'outil",
+    icon: UsersIcon,
+    admin: true,
+  },
+  {
+    href: "/settings/integrations",
+    label: "Services connectés",
+    hint: "OVH, Scaleway, GitHub…",
+    icon: PlugIcon,
+    admin: true,
+  },
+  {
+    href: "/settings/audit",
+    label: "Journal des actions",
+    hint: "Qui a fait quoi, et quand",
+    icon: HistoryIcon,
+    admin: true,
+  },
+  {
+    href: "/settings/account",
+    label: "Mon compte",
+    hint: "Mot de passe",
+    icon: UserIcon,
+  },
 ];
 
+/** Sub-navigation of the Paramètres section. */
 export function SettingsNav({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname();
   return (
-    <nav className="flex flex-col gap-1 text-sm">
-      <div className="text-muted-foreground mb-2 px-3 text-xs font-medium tracking-wide uppercase">
-        Paramètres
-      </div>
-      {ITEMS.filter((i) => !i.admin || isAdmin).map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          className={cn(
-            "rounded-md px-3 py-1.5",
-            pathname.startsWith(item.href)
-              ? "bg-accent font-medium"
-              : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-          )}
-        >
-          {item.label}
-        </Link>
-      ))}
+    <nav aria-label="Paramètres" className="flex gap-2 overflow-x-auto md:flex-col md:gap-1">
+      {ITEMS.filter((i) => !i.admin || isAdmin).map((item) => {
+        const active = pathname.startsWith(item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "flex shrink-0 items-start gap-3 rounded-lg border-l-2 px-3 py-2.5 text-sm transition-colors",
+              active
+                ? "border-brand bg-card font-medium shadow-xs"
+                : "text-muted-foreground hover:bg-card hover:text-foreground border-transparent",
+            )}
+          >
+            <item.icon className={cn("mt-0.5 size-4", active && "text-brand-strong")} />
+            <span className="flex flex-col">
+              {item.label}
+              <span className="text-muted-foreground hidden text-xs font-normal md:inline">
+                {item.hint}
+              </span>
+            </span>
+          </Link>
+        );
+      })}
     </nav>
   );
 }

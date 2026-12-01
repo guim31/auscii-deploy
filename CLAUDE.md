@@ -1,8 +1,8 @@
 # auscii-deploy
 
-Outil web interne d'AUSCII pour publier des sites vitrine statiques sur des VPS Scaleway, avec domaine Gandi, repo GitHub par site, préproduction puis production. Utilisateurs : gérants non techniciens. UX minimale, système complet derrière.
+Outil web interne d'AUSCII pour publier des sites vitrine statiques sur des VPS Scaleway, avec domaine acheté chez OVH, repo GitHub par site, préproduction puis production. Utilisateurs : gérants non techniciens. UX minimale, système complet derrière.
 
-**La v1 est développée** (phases 0 à 8) mais **pas encore en production** : le pilote n'a jamais été installé et les comptes réels (Scaleway, GitHub, Gandi, Resend, Anthropic) arrivent. Une passe de corrections avant mise en service a suivi l'audit de septembre 2026 ; la mise en service se fait en suivant la checklist de validation de `docs/runbook.md`. La v2 commence à la phase 9 : l'espace client de relecture.
+**La v1 est développée** (phases 0 à 8) mais **pas encore en production** : le pilote n'a jamais été installé et les comptes réels (Scaleway, GitHub, OVH, Resend, Anthropic) arrivent. Depuis le 01/12/2026, le registrar est OVH et non plus Gandi (`docs/scope-v1.md`). Une passe de corrections avant mise en service a suivi l'audit de septembre 2026 ; la mise en service se fait en suivant la checklist de validation de `docs/runbook.md`. La v2 commence à la phase 9 : l'espace client de relecture.
 
 ## Lire d'abord
 
@@ -40,7 +40,7 @@ Outil web interne d'AUSCII pour publier des sites vitrine statiques sur des VPS 
 
 ## Repères dans le code
 
-- `src/server/providers/` : interfaces (`types.ts`), mocks, coquilles réelles, fabrique `getProviders()`.
+- `src/server/providers/` : interfaces (`types.ts`), mocks, coquilles réelles, fabrique `getProviders()`. Registrar : `domain/ovh.ts` (API OVH v1 signée, `domain/ovh-client.ts`).
 - `src/server/jobs/` : pg-boss (`boss.ts`), runner de pipeline avec reprise par étape (`pipeline.ts`), pipelines (`pipelines.ts`), handlers du worker.
 - `src/server/capacity.ts` : placement des sites par métriques, pur et testé.
 - `src/server/releases/` : extraction sécurisée du zip, analyse statique, correction des formulaires.

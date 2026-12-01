@@ -25,7 +25,7 @@
 Gérant ──HTTPS──> [VPS pilote : Caddy → app Next.js + worker + Postgres]
                         │ API                         │ SSH (clé du pilote)
                         ▼                             ▼
-          Gandi / Scaleway / GitHub /        [VPS sites N : Caddy + Docker]
+          OVH / Scaleway / GitHub /          [VPS sites N : Caddy + Docker]
           Resend / Anthropic                 /srv/sites/<slug>/releases/<ts>/
                                              /srv/sites/<slug>/current -> releases/<ts>
                                              /etc/caddy/sites/<slug>.caddy
@@ -39,7 +39,7 @@ Chaque intégration externe est une interface TypeScript avec deux implémentati
 
 | Interface        | Méthodes                                                                                                            | Implémentations                         |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `DomainProvider` | `check(fqdn)`, `register(fqdn, contact)`, `getOrderStatus(id)`, `setRecords(fqdn, records[])`                       | `GandiProvider`, `MockDomainProvider`   |
+| `DomainProvider` | `check(fqdn)`, `register(fqdn, contact)`, `getOrderStatus(id)`, `setRecords(fqdn, records[])`                       | `OvhProvider`, `MockDomainProvider`     |
 | `CloudProvider`  | `listOffers()`, `createServer(spec, cloudInit)`, `getServer(id)`, `deleteServer(id)`                                | `ScalewayProvider`, `MockCloudProvider` |
 | `GitProvider`    | `createRepo(slug)`, `pushRelease(repo, files, branch)`, `promote(repo)`, `tag(repo, name)`                          | `GitHubProvider`, `MockGitProvider`     |
 | `MailProvider`   | `send(message)` ; `ResendProvider` gère aussi le domaine d'envoi (`ensureSendingDomain`, `verifyDomain`)            | `ResendProvider`, `MockMailProvider`    |
@@ -61,7 +61,7 @@ Le champ `Site.runtime` porte ce choix. Le reste de l'outil (wizard, dashboard, 
 
 - `User` (email, hash, role `admin|manager`), `Session`
 - `Server` : provider, providerId, name, ip, sshUser, status `ordering|bootstrapping|ready|error|retired`, offer, zone, vcpus, monthlyPrice, metrics (JSON : load15, ramUsedPct, diskUsedPct, diskFreeBytes, sitesCount, collectedAt), isDemo
-- `AppSetting` : clé/valeur JSON (demoMode, techDomain, previewSubdomain, defaultOffer, defaultZone, gandiContact, capacity)
+- `AppSetting` : clé/valeur JSON (demoMode, techDomain, previewSubdomain, defaultOffer, defaultZone, protectedDomains, domainContact (ancienne clé `gandiContact` lue en repli), capacity)
 - `Site` : slug, clientName, domain, previewHost, serverId, runtime `static`, status `draft|provisioning|ready|preview|live|error`, formsEmail, gitRepo, previewToken, stagingReleaseId, liveReleaseId, screenshotPath, isDemo
 - `Domain` : siteId, fqdn, registrar, orderId, orderStatus, price, expiresAt, dnsConfigured
 - `Release` : siteId, version, commitSha, gitTag, archiveHash, analysisReport (JSON), createdBy
@@ -131,8 +131,8 @@ client.fr, www.client.fr {
 		request_header -Cookie
 		request_header -Authorization
 		rewrite * /api/forms
-		reverse_proxy https://deploy.auscii.site {
-			header_up Host deploy.auscii.site
+		reverse_proxy https://deploy.auscii.fr {
+			header_up Host deploy.auscii.fr
 			header_up X-Site dupont
 			header_up X-Auscii-Relay <secret propre au site>
 			header_up X-Auscii-Client-Ip {remote_host}
@@ -150,21 +150,21 @@ client.fr, www.client.fr {
 
 Le bloc est écrit sous verrou dans un fichier temporaire, validé avec `caddy validate`, et l'ancien bloc est restauré si la validation échoue.
 
-Bloc preview : identique sur `<slug>.preview.<domaine des préproductions>` (ex. `client.preview.auscii-preview.site`), avec une porte d'accès par lien secret :
+Bloc preview : identique sur `<slug>.preview.<domaine des préproductions>` (ex. `client.preview.auscii-preview.fr`), avec une porte d'accès par lien secret :
 
 - `/__preview/<token>` pose un cookie `auscii_preview=<token>` et redirige vers `/` (`redir * / 302`),
 - sans cookie valide (matcher sur l'en-tête `Cookie`), Caddy sert une page « Accès réservé ».
 
 - le relais des formulaires envoie en plus `X-Site-Env: preview`.
 
-HTTPS automatique par hôte (défi HTTP-01). Un enregistrement `A <slug>.preview.<domaine des préproductions>` est créé par site vers le bon serveur via LiveDNS ; pas de wildcard, ce qui fonctionne avec plusieurs serveurs.
+HTTPS automatique par hôte (défi HTTP-01). Un enregistrement `A <slug>.preview.<domaine des préproductions>` est créé par site vers le bon serveur dans la zone DNS OVH ; pas de wildcard, ce qui fonctionne avec plusieurs serveurs.
 
 ## Formulaires de contact (centralisés sur le pilote)
 
 - Le site poste sur `/__forms/contact`, même origine, donc aucun CORS. Le Caddy du site limite le corps à 64 Ko, retire les en-têtes envoyés par le visiteur, réécrit le chemin en `/api/forms` et relaie vers le pilote avec `X-Site` (slug du site), `X-Auscii-Relay` (secret propre au site, dérivé de `APP_ENCRYPTION_KEY`), `X-Auscii-Client-Ip` et, en préproduction seulement, `X-Site-Env: preview`.
 - Le pilote refuse toute requête sans secret valide (403), borne le corps (64 Ko, 30 champs), limite le débit par visiteur et par site, ignore les envois du honeypot `_gotcha`, enregistre `FormSubmission`, met l'email en file (`mail.send`, reprise avec délai croissant, clé d'idempotence) et répond : redirection 303 relative vers le champ `_redirect` s'il est fourni, sinon JSON. Le worker envoie l'email à `Site.formsEmail` et marque `emailedAt` ; la page du site signale les messages non transmis et permet de les renvoyer.
 - Alertes à l'agence par la même file : `raiseAlert()` (`jobs/alerts.ts`) dédoublonne par sujet et par jour, puis `mail.send` envoie à `Settings.alertEmail`.
-- Domaine d'envoi : `no-reply@<domaine technique>` par défaut ; l'outil déclare le domaine chez Resend et écrit les enregistrements SPF/DKIM dans LiveDNS.
+- Domaine d'envoi : `no-reply@<domaine technique>` par défaut ; l'outil déclare le domaine chez Resend et écrit les enregistrements SPF/DKIM dans la zone DNS OVH.
 - Aucun service à opérer sur les VPS sites.
 
 ## Mode démo

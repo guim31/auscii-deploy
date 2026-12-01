@@ -1,5 +1,5 @@
 /**
- * Shared plumbing for the REST clients of the real providers (Gandi,
+ * Shared plumbing for the REST clients of the real providers (OVH,
  * Scaleway, GitHub, Resend): credential hygiene, secret-free error messages,
  * timeouts and retries of idempotent reads.
  */

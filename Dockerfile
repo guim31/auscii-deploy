@@ -30,8 +30,8 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 FROM toolchain AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# public/ est vide et non suivi par git : la créer garantit que la copie
-# vers l'image de l'application aboutit, avec ou sans fichier statique.
+# public/ contient les logos (public/brand) ; la créer reste une sécurité pour
+# que la copie vers l'image de l'application aboutisse dans tous les cas.
 RUN mkdir -p public
 # Valeurs factices : le build ne se connecte à rien, il a seulement besoin d'un
 # environnement qui passe la validation de src/server/env.ts. PREVIEW_ORIGIN
