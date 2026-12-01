@@ -19,8 +19,8 @@ L'application se divise en deux zones.
 
 ### 2. Le wizard de déploiement (4 étapes)
 
-1. **Domaine** : saisie du domaine souhaité, vérification de disponibilité via l'API Gandi, prix affiché. Le serveur VPS cible est choisi automatiquement par l'outil (ou commandé si la capacité est atteinte).
-2. **Provisioning** : console système en temps réel montrant l'enregistrement du domaine (Gandi), la configuration DNS (LiveDNS), la création du repo privé GitHub et la préparation du serveur.
+1. **Domaine** : saisie du domaine souhaité, vérification de disponibilité via l'API du registrar (OVH), prix affiché. Le serveur VPS cible est choisi automatiquement par l'outil (ou commandé si la capacité est atteinte).
+2. **Provisioning** : console système en temps réel montrant l'enregistrement du domaine (OVH), la configuration DNS (zone OVH), la création du repo privé GitHub et la préparation du serveur.
 3. **Site** : dépôt du `.zip` produit avec Claude Code, vérification automatique du contenu, prévisualisation immédiate dans une iFrame, rapport court généré par Claude (SEO, accessibilité).
 4. **Mise en ligne** :
    1. _Préproduction_ : déploiement sur `client.preview.auscii.fr` avec un lien secret, pour validation interne et relecture client.
@@ -28,4 +28,4 @@ L'application se divise en deux zones.
 
 ## Historique
 
-Un mockup cliquable a d'abord été réalisé pour les gérants (avec API Gandi simulée, VitoDeploy simulé, faux logs). Ce dépôt est le projet réel. Le parcours du mockup est conservé et devient un **mode démo** débrayable, utile pour les présentations et les tests.
+Un mockup cliquable a d'abord été réalisé pour les gérants (avec API registrar simulée, VitoDeploy simulé, faux logs). Ce dépôt est le projet réel. Le parcours du mockup est conservé et devient un **mode démo** débrayable, utile pour les présentations et les tests.

@@ -19,9 +19,9 @@ export function DnsRecordsCard({ records }: { records: ExpectedRecord[] }) {
           <GlobeIcon className="size-4" /> Réglages du domaine à faire
         </CardTitle>
         <CardDescription>
-          La connexion à Gandi n'est pas encore réglée. Ajoutez ces lignes (enregistrements DNS)
-          dans l'espace client du fournisseur du nom de domaine. La connexion sécurisée s'active
-          toute seule dès que le domaine mène au serveur.
+          La connexion à OVH n'est pas encore réglée. Ajoutez ces lignes (enregistrements DNS) dans
+          l'espace client du fournisseur du nom de domaine. La connexion sécurisée s'active toute
+          seule dès que le domaine mène au serveur.
         </CardDescription>
       </CardHeader>
       <CardContent>

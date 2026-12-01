@@ -83,7 +83,7 @@ export function statusOf(raw: string | undefined, records?: ApiRecord[]): Sendin
   }
 }
 
-/** Converts the records returned by Resend into zone-relative DnsRecords for LiveDNS. */
+/** Converts the records returned by Resend into zone-relative DnsRecords for the registrar DNS. */
 export function recordsFromResend(domain: ApiDomain): DnsRecord[] {
   const out = new Map<string, DnsRecord>();
   for (const r of domain.records ?? []) {

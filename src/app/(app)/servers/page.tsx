@@ -69,7 +69,7 @@ export default async function ServersPage() {
   });
   const script = bootstrapScript({
     sshPublicKey: settings.sshPublicKey || "ssh-ed25519 CLE-PUBLIQUE-A-GENERER auscii-deploy",
-    acmeEmail: settings.gandiContact.email || `admin@${settings.techDomain}`,
+    acmeEmail: settings.domainContact.email || `admin@${settings.techDomain}`,
   });
   return (
     <>

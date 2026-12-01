@@ -27,9 +27,14 @@ export type Settings = {
   alertEmail: string;
   /** Public half of the pilot's SSH key, shown in the UI and embedded in the bootstrap script. */
   sshPublicKey: string;
-  /** Legal owner of purchased domains: the agency. */
-  gandiContact: {
-    organizationId: string;
+  /**
+   * The agency as domain owner. At OVH the holder of a purchased domain is the
+   * agency's OVH account itself (legal details and SIREN set in the OVH
+   * customer area); `email` is also the ACME contact of the servers. Stored
+   * under the key `domainContact`; `gandiContact`, written by older versions,
+   * is read as a fallback.
+   */
+  domainContact: {
     email: string;
     orgName: string;
     givenName: string;
@@ -55,8 +60,7 @@ export const DEFAULT_SETTINGS: Settings = {
   agencyName: "AUSCII",
   alertEmail: "",
   sshPublicKey: "",
-  gandiContact: {
-    organizationId: "",
+  domainContact: {
     email: "",
     orgName: "",
     givenName: "",
@@ -80,18 +84,39 @@ export const DEFAULT_SETTINGS: Settings = {
 
 type Key = keyof Settings;
 
+/** Keys renamed since they were first stored: the old one is read when the new one is absent. */
+const LEGACY_KEYS: Partial<Record<Key, string>> = { domainContact: "gandiContact" };
+
 export async function getSetting<K extends Key>(key: K): Promise<Settings[K]> {
-  const row = await prisma.appSetting.findUnique({ where: { key } });
+  const row =
+    (await prisma.appSetting.findUnique({ where: { key } })) ??
+    (LEGACY_KEYS[key]
+      ? await prisma.appSetting.findUnique({ where: { key: LEGACY_KEYS[key] } })
+      : null);
   if (!row) return DEFAULT_SETTINGS[key];
-  return row.value as Settings[K];
+  return withDefaults(key, row.value) as Settings[K];
+}
+
+/** Fills the fields missing from a stored object setting (added after it was saved). */
+function withDefaults(key: Key, value: unknown): unknown {
+  const def = DEFAULT_SETTINGS[key];
+  if (def && typeof def === "object" && value && typeof value === "object" && !Array.isArray(value))
+    return { ...def, ...value };
+  return value;
 }
 
 export async function getSettings(): Promise<Settings> {
   const rows = await prisma.appSetting.findMany();
   const out: Settings = structuredClone(DEFAULT_SETTINGS);
+  const present = new Set(rows.map((r) => r.key));
   for (const row of rows) {
     if (row.key in out) (out as Record<string, unknown>)[row.key] = row.value;
   }
+  for (const [key, legacy] of Object.entries(LEGACY_KEYS) as [Key, string][]) {
+    const old = rows.find((r) => r.key === legacy);
+    if (!present.has(key) && old) (out as Record<string, unknown>)[key] = old.value;
+  }
+  out.domainContact = withDefaults("domainContact", out.domainContact) as Settings["domainContact"];
   if (env().DEMO_MODE) out.demoMode = true;
   return out;
 }

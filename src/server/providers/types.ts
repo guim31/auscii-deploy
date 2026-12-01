@@ -14,7 +14,7 @@ export class ProviderNotConfiguredError extends Error {
   }
 }
 
-// ---------- Domains (Gandi) ----------
+// ---------- Domains (registrar: OVH) ----------
 
 export type DomainAvailability = {
   fqdn: string;
@@ -37,6 +37,7 @@ export type DomainOrder = {
   message?: string;
 };
 
+/** ALIAS is listed for conflict cleanup only: OVH has no such type (deleting it is a no-op, writing it is refused). */
 export type DnsRecordType = "A" | "AAAA" | "CNAME" | "ALIAS" | "TXT" | "MX";
 
 export type DnsRecord = {
@@ -48,7 +49,6 @@ export type DnsRecord = {
 
 /** Legal owner of a purchased domain (the agency). */
 export type DomainContact = {
-  organizationId?: string;
   email: string;
   orgName?: string;
   givenName?: string;
@@ -69,7 +69,7 @@ export type OwnedDomain = {
   /** "active" once registered and usable, "pending" while the registry processes it. */
   status: "active" | "pending" | "other";
   expiresAt?: Date;
-  /** true when the domain is served by the registrar's DNS (LiveDNS), so records can be written. */
+  /** true when the domain is served by the registrar's DNS, so records can be written. */
   usesProviderDns: boolean;
   /** Automatic renewal state, when known. */
   autorenew?: boolean;
@@ -79,6 +79,8 @@ export type OwnedDomain = {
 
 export interface DomainProvider {
   readonly name: string;
+  /** MX values (`priority host.`) that make the domain receive the email forwarded by `setMailForward`. */
+  readonly mailServers: string[];
   check(fqdn: string): Promise<DomainAvailability>;
   suggest(base: string): Promise<DomainAvailability[]>;
   /**

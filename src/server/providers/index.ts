@@ -4,7 +4,7 @@ import { decryptJson } from "../crypto";
 import { getSettings, isDemoMode } from "../settings";
 import type { Providers } from "./types";
 import { MockDomainProvider } from "./domain/mock";
-import { GandiProvider, type GandiCredentials } from "./domain/gandi";
+import { OvhProvider, type OvhCredentials } from "./domain/ovh";
 import { MockCloudProvider } from "./cloud/mock";
 import { ScalewayProvider, type ScalewayCredentials } from "./cloud/scaleway";
 import { MockGitProvider } from "./git/mock";
@@ -20,11 +20,11 @@ import { PlaywrightScreenshotProvider } from "./screenshot/playwright";
 
 export * from "./types";
 
-export const INTEGRATIONS = ["gandi", "scaleway", "github", "resend", "anthropic", "ssh"] as const;
+export const INTEGRATIONS = ["ovh", "scaleway", "github", "resend", "anthropic", "ssh"] as const;
 export type IntegrationName = (typeof INTEGRATIONS)[number];
 
 export type IntegrationCredentials = {
-  gandi: GandiCredentials;
+  ovh: OvhCredentials;
   scaleway: ScalewayCredentials;
   github: GitHubCredentials;
   resend: ResendCredentials;
@@ -64,9 +64,9 @@ export function getMockProviders(): Providers {
 export async function getProviders(opts?: { demo?: boolean }): Promise<Providers> {
   const demo = opts?.demo ?? (await isDemoMode());
   if (demo) return mocks;
-  const [settings, gandi, scaleway, github, resend, anthropic, ssh] = await Promise.all([
+  const [settings, ovh, scaleway, github, resend, anthropic, ssh] = await Promise.all([
     getSettings(),
-    loadCredentials("gandi"),
+    loadCredentials("ovh"),
     loadCredentials("scaleway"),
     loadCredentials("github"),
     loadCredentials("resend"),
@@ -75,7 +75,7 @@ export async function getProviders(opts?: { demo?: boolean }): Promise<Providers
   ]);
   return {
     demo: false,
-    domain: new GandiProvider(gandi),
+    domain: new OvhProvider(ovh),
     cloud: new ScalewayProvider(scaleway),
     git: new GitHubProvider(github),
     // Same fallback as the settings test email: an empty sender field must not

@@ -25,6 +25,6 @@ aws-cli).
 
 Le fichier `.env` porte les secrets du pilote : il reste en `chmod 600`, lisible
 par root uniquement, n'est jamais versionné, et une copie complète va dans le
-coffre de l'agence. Les clés des intégrations (Gandi, Scaleway, GitHub, Resend,
+coffre de l'agence. Les clés des intégrations (OVH, Scaleway, GitHub, Resend,
 Anthropic) ne sont pas ici : elles se saisissent dans l'interface et sont
 chiffrées en base.

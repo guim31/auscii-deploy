@@ -42,17 +42,14 @@ const FIELDS: Record<
     }[];
   }
 > = {
-  gandi: {
-    title: "Gandi",
+  ovh: {
+    title: "OVH",
     description:
-      "Achat des domaines et DNS (LiveDNS). Jeton personnel (PAT) avec les droits « Voir et renouveler les domaines », « Acheter des domaines » et « Gérer les enregistrements LiveDNS ».",
+      "Achat des domaines (payés avec le moyen de paiement par défaut du compte OVH), DNS et redirections email. Clés créées sur auth.eu.ovhcloud.com/api/createToken avec les seuls droits listés dans le runbook.",
     fields: [
-      { key: "apiKey", label: "Personal Access Token", secret: true },
-      {
-        key: "organizationId",
-        label: "Identifiant d'organisation (sharing_id)",
-        placeholder: "facultatif",
-      },
+      { key: "applicationKey", label: "Application key" },
+      { key: "applicationSecret", label: "Application secret", secret: true },
+      { key: "consumerKey", label: "Consumer key", secret: true },
     ],
   },
   scaleway: {

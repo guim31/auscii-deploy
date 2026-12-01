@@ -146,7 +146,7 @@ const provisionSteps = (payload: ProvisionPayload): StepDefinition[] => [
           await verifyOwnedDomain(domain, ctx.providers, ctx.log);
         } catch (err) {
           if (!(err instanceof ProviderNotConfiguredError)) throw err;
-          return { skipped: "Gandi non configuré : domaine géré manuellement" };
+          return { skipped: "OVH non configuré : domaine géré manuellement" };
         }
         return { skipped: `${domain.fqdn} existe déjà, pas d'achat` };
       }
@@ -162,7 +162,7 @@ const provisionSteps = (payload: ProvisionPayload): StepDefinition[] => [
         await ctx.log.warn(
           `${err.message} Le domaine ${domain.fqdn} doit être acheté et géré manuellement.`,
         );
-        return { skipped: "Gandi non configuré : domaine géré manuellement" };
+        return { skipped: "OVH non configuré : domaine géré manuellement" };
       }
     },
   },
@@ -191,8 +191,9 @@ const provisionSteps = (payload: ProvisionPayload): StepDefinition[] => [
       if (domain.owned && !domain.orderId) {
         try {
           const info = await ctx.providers.domain.getDomain(domain.fqdn);
-          if (!info) return manual(`${domain.fqdn} n'est pas géré dans le compte Gandi.`);
-          if (!info.usesProviderDns) return manual(`${domain.fqdn} n'utilise pas LiveDNS.`);
+          if (!info) return manual(`${domain.fqdn} n'est pas géré dans le compte OVH.`);
+          if (!info.usesProviderDns)
+            return manual(`${domain.fqdn} n'utilise pas les serveurs DNS d'OVH.`);
         } catch (err) {
           if (!(err instanceof ProviderNotConfiguredError)) throw err;
         }

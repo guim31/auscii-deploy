@@ -59,7 +59,7 @@ export function ResendDomainPanel({
         indiquez un autre expéditeur. Pour qu'ils n'arrivent pas en spam, Resend doit valider le
         domaine <span className="font-mono">{techDomain}</span>. Le bouton « Configurer le domaine
         d'envoi » le déclare chez Resend et fait les réglages du domaine (SPF et DKIM) tout seul si
-        Gandi est connecté.
+        OVH est connecté.
       </p>
       {domain && (
         <div className="flex flex-col gap-2 text-sm">
@@ -74,8 +74,8 @@ export function ResendDomainPanel({
             <>
               <p className="text-muted-foreground text-xs">
                 {domain.dnsWritten
-                  ? "Réglages du domaine faits chez Gandi. La validation peut prendre quelques minutes : cliquez à nouveau sur le bouton pour actualiser."
-                  : "Gandi n'est pas connecté : ajoutez ces lignes (enregistrements DNS) dans les réglages du domaine technique, chez son fournisseur."}
+                  ? "Réglages du domaine faits chez OVH. La validation peut prendre quelques minutes : cliquez à nouveau sur le bouton pour actualiser."
+                  : "OVH n'est pas connecté : ajoutez ces lignes (enregistrements DNS) dans les réglages du domaine technique, chez son fournisseur."}
               </p>
               <Table>
                 <TableHeader>

@@ -164,7 +164,7 @@ test("settings pages are reachable for the admin", async ({ page }) => {
   await page.goto("/servers");
   await expect(page.getByText("demo-01")).toBeVisible();
   await page.goto("/settings/integrations");
-  await expect(page.getByLabel("Personal Access Token")).toBeVisible();
+  await expect(page.getByLabel("Consumer key")).toBeVisible();
   await expect(page.getByTestId("resend-domain-panel")).toContainText("no-reply@");
   await expect(page.getByRole("button", { name: "Configurer le domaine d'envoi" })).toBeDisabled();
   await page.goto("/settings/agency");

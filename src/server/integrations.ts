@@ -3,7 +3,7 @@ import { loadCredentials, type IntegrationName } from "./providers";
 
 /** Fields that are secrets: never sent back to the browser, kept when left empty on save. */
 export const SECRET_FIELDS: Record<IntegrationName, string[]> = {
-  gandi: ["apiKey"],
+  ovh: ["applicationSecret", "consumerKey"],
   scaleway: ["secretKey"],
   github: ["privateKey"],
   resend: ["apiKey"],

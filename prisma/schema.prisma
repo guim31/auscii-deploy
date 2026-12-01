@@ -224,7 +224,7 @@ model Domain {
   siteId        String            @unique
   site          Site              @relation(fields: [siteId], references: [id], onDelete: Cascade)
   fqdn          String
-  registrar     String            @default("gandi")
+  registrar     String            @default("ovh")
   owned         Boolean           @default(false)
   orderId       String?
   orderStatus   DomainOrderStatus @default(none)

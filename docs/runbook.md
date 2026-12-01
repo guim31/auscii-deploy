@@ -7,9 +7,9 @@ Ce document décrit l'installation, l'exploitation et la reprise du pilote, puis
 | Service                           | À préparer                                                                                                                                                                                                                             | Utilisé pour                                                  |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Scaleway                          | Projet, clé API (Instances), zone par défaut ; un seau Object Storage et une clé IAM dédiée aux sauvegardes                                                                                                                            | Commande des VPS sites, sauvegardes du pilote                 |
-| Gandi                             | Compte avec moyen de paiement, clé API (PAT) avec droits domaine et LiveDNS, organisation propriétaire par défaut                                                                                                                      | Achat de domaines, DNS                                        |
-| Domaine technique                 | Un domaine dédié acheté chez Gandi (ex. `auscii.fr`). `auscii.com` reste chez OVH avec les emails et n'est jamais modifié                                                                                                              | Outil (`deploy.…`), domaine d'envoi des emails                |
-| Domaine des aperçus               | Un **second** domaine, distinct du domaine technique (ex. `auscii-preview.fr`), chez Gandi avec LiveDNS                                                                                                                                | Aperçus de l'étape 3 (`apercu.…`) et préproductions des sites |
+| OVH (registrar)                   | Compte OVH d'AUSCII (celui d'`auscii.com`) avec un moyen de paiement **par défaut**, raison sociale et SIREN renseignés ; clés d'API créées avec les seuls droits listés plus bas                                                      | Achat de domaines, DNS, redirections email                    |
+| Domaine technique                 | Un domaine dédié acheté chez OVH (ex. `auscii.fr`). `auscii.com` reste chez OVH avec ses emails et n'est jamais modifié par l'outil                                                                                                    | Outil (`deploy.…`), domaine d'envoi des emails                |
+| Domaine des aperçus               | Un **second** domaine, distinct du domaine technique (ex. `auscii-preview.fr`), chez OVH avec les DNS d'OVH                                                                                                                            | Aperçus de l'étape 3 (`apercu.…`) et préproductions des sites |
 | GitHub                            | Une organisation AUSCII, une GitHub App installée dessus (permissions : contents et administration des dépôts), une clé de déploiement en lecture sur `auscii-deploy`, un PAT classique `read:packages`. Aucun compte pour les gérants | Un repo par site, images et fichiers du pilote                |
 | Resend                            | Compte et clé API (accès complet). Le domaine d'envoi est le domaine technique, déclaré et vérifié depuis l'outil                                                                                                                      | Formulaires, alertes                                          |
 | Anthropic                         | Clé API (console.anthropic.com). Modèle `claude-opus-5` par défaut, modifiable dans Paramètres > Intégrations                                                                                                                          | Rapport de relecture à l'étape 3                              |
@@ -217,7 +217,7 @@ Pour un **test** sans toucher la production : même procédure sur un VPS tempor
 
 ### Rotation d'une clé
 
-- **Clé d'une intégration** (Gandi, Scaleway, GitHub, Resend, Anthropic) : Paramètres > Intégrations, coller la nouvelle valeur, « Enregistrer », puis « Tester ». L'ancienne est écrasée en base ; révoquer ensuite chez le fournisseur.
+- **Clé d'une intégration** (OVH, Scaleway, GitHub, Resend, Anthropic) : Paramètres > Intégrations, coller la nouvelle valeur, « Enregistrer », puis « Tester ». L'ancienne est écrasée en base ; révoquer ensuite chez le fournisseur.
 - **Clé SSH du pilote** : générer une nouvelle paire dans Paramètres > Intégrations, ajouter la nouvelle clé publique dans `/home/deploy/.ssh/authorized_keys` de chaque serveur de sites **avant** de retirer l'ancienne, vérifier avec « Retester » sur chaque serveur.
 - **`APP_ENCRYPTION_KEY`** : ne peut pas être changée sans réécrire les secrets chiffrés. Procédure : noter les clés des intégrations, vider la table `Integration`, changer la variable dans `.env`, redémarrer, ressaisir les clés, puis mettre à jour le coffre.
 - **`BETTER_AUTH_SECRET`** : la changer déconnecte tout le monde, sans autre conséquence. Mettre à jour le coffre.
@@ -262,16 +262,52 @@ Tests :
 4. Renseigner le nom, l'IP et valider. L'outil attend le marqueur, mémorise l'empreinte de la clé d'hôte (vérifiée à chaque connexion) et relève les métriques. Le serveur passe à « Prêt ».
 5. En cas d'erreur : « Retester ». Après une réinstallation du serveur : « Oublier la clé d'hôte » puis retester.
 
-## DNS manuel (sans Gandi)
+## DNS manuel (sans OVH)
 
-Tant que l'intégration Gandi n'est pas configurée, le wizard force « domaine déjà possédé » et le provisioning ignore l'achat et le DNS. La page du site affiche les trois enregistrements `A` à créer chez le registrar : l'apex et `www` du domaine client, et le nom de préproduction du site (sous le domaine des préproductions). Caddy émet le certificat HTTPS dès que le nom résout vers le serveur. Le relais des formulaires (`/__forms/*`) passe par le pilote (`https://<PILOT_HOST>/api/forms`), qui doit être joignable publiquement.
+Tant que l'intégration OVH n'est pas configurée, le wizard force « domaine déjà possédé » et le provisioning ignore l'achat et le DNS. La page du site affiche les trois enregistrements `A` à créer chez le registrar : l'apex et `www` du domaine client, et le nom de préproduction du site (sous le domaine des préproductions). Caddy émet le certificat HTTPS dès que le nom résout vers le serveur. Le relais des formulaires (`/__forms/*`) passe par le pilote (`https://<PILOT_HOST>/api/forms`), qui doit être joignable publiquement.
 
-## Gandi (phase 3)
+## OVH (registrar, phase 3, OVH depuis le 01/12/2026)
 
-1. Sur gandi.net : Paramètres du compte > Sécurité > Jetons d'accès personnels. Créer un jeton lié à l'organisation qui portera les domaines, avec les droits ci-dessus. Le copier dans Paramètres > Intégrations > Gandi, puis « Tester » : l'outil affiche le compte et l'organisation.
-2. Paramètres > Agence : renseigner l'identifiant d'organisation (affiché par le test) et le contact propriétaire complet (raison sociale, prénom, nom, email, téléphone au format `+33.612345678`, adresse, code postal, ville, pays). Gandi refuse tout achat avec un contact incomplet ; l'outil le vérifie à blanc (`Dry-Run`) avant de facturer.
-3. Chaque achat active le renouvellement automatique. Un job quotidien rafraîchit la date d'expiration ; le tableau de bord signale un domaine à moins de 30 jours sans renouvellement automatique.
-4. Le domaine technique (`auscii.fr` ou autre) et le domaine des préproductions (`auscii-preview.fr` ou autre) doivent être chez Gandi avec LiveDNS pour que les enregistrements soient créés automatiquement.
+L'outil achète les domaines et écrit les DNS chez OVH, dans le compte OVH d'AUSCII (celui qui porte `auscii.com`). L'outil ne touche jamais `auscii.com` ni ses emails : il n'écrit que dans les zones des domaines qu'il achète, du domaine technique et du domaine des préproductions.
+
+### Préparer le compte OVH
+
+1. Espace client OVH > Mon compte : forme juridique « société », raison sociale, adresse et **SIREN** renseignés. Le titulaire de chaque domaine acheté est ce compte : l'AFNIC exige le SIREN pour qu'une société soit titulaire d'un `.fr`, et OVH refuse la commande sinon (l'outil affiche alors le refus).
+2. Espace client OVH > Moyens de paiement : un moyen de paiement **par défaut** valide (carte ou prélèvement SEPA). Les achats sont payés avec lui, sans intervention ; sans moyen par défaut, l'outil refuse d'acheter.
+3. Le domaine technique (`auscii.fr`) et le domaine des préproductions (`auscii-preview.fr`) sont dans ce compte avec les DNS d'OVH (« DNS OVHcloud », type `hosted`), pour que l'outil crée lui-même leurs enregistrements.
+
+### Créer les clés d'API
+
+Sur <https://auth.eu.ovhcloud.com/api/createToken> (connecté au compte OVH d'AUSCII), nom « auscii-deploy », validité **illimitée**, et **uniquement** ces droits (un par ligne, méthode puis chemin) :
+
+| Méthode | Chemin               | Pour                                                                |
+| ------- | -------------------- | ------------------------------------------------------------------- |
+| GET     | `/me`                | « Tester la connexion »                                             |
+| GET     | `/me/order`          | ne jamais repayer une commande déjà passée (reprise)                |
+| GET     | `/me/order/*`        | suivi des commandes                                                 |
+| GET     | `/me/payment/method` | vérifier qu'un moyen de paiement par défaut existe                  |
+| GET     | `/order/cart/*`      | disponibilité, prix, validation à blanc                             |
+| POST    | `/order/cart`        | panier                                                              |
+| POST    | `/order/cart/*`      | ajout du domaine, configuration, rattachement, commande et paiement |
+| GET     | `/domain`            | domaines du compte                                                  |
+| GET     | `/domain/*`          | état, expiration, serveurs DNS, enregistrements                     |
+| PUT     | `/domain/*`          | renouvellement automatique (`/domain/<nom>/serviceInfos`)           |
+| POST    | `/domain/zone/*`     | création d'enregistrements et application de la zone (`refresh`)    |
+| DELETE  | `/domain/zone/*`     | suppression d'enregistrements                                       |
+| GET     | `/email/domain/*`    | redirections email existantes                                       |
+| POST    | `/email/domain/*`    | création d'une redirection (`contact@client.fr`)                    |
+| DELETE  | `/email/domain/*`    | remplacement d'une redirection                                      |
+
+Aucun droit sur `/me` en écriture, `/me/contact`, `/domain/*/changeContact`, `/dedicated`, `/cloud`, `/email/exchange`… : la clé ne peut ni modifier le compte, ni transférer un domaine, ni toucher autre chose que les domaines. Recopier l'**application key**, l'**application secret** et la **consumer key** dans Paramètres > Services connectés > OVH, puis « Tester la connexion » : l'outil affiche l'identifiant du compte (`xx12345-ovh`). Une clé perdue se révoque dans l'espace client OVH (Mon compte > Gestion des API, ou `DELETE /me/api/application/{id}`), puis on en recrée une.
+
+### Fonctionnement
+
+1. Disponibilité et prix : un panier OVH (filiale FR) est créé à chaque vérification, sans engagement ; le prix TTC vient du récapitulatif du panier, le prix de renouvellement de l'offre quand OVH le donne. Les paniers non commandés expirent seuls au bout d'un jour.
+2. Achat : rattachement du panier au compte, validation à blanc (`GET checkout`, qui vérifie aussi l'éligibilité du titulaire), **refus si le prix TTC dépasse le prix confirmé**, puis commande payée avec le moyen de paiement par défaut. Une reprise (job relancé, serveur redémarré) cherche d'abord le domaine dans le compte, puis une commande des 30 derniers jours pour ce domaine : elle ne rachète jamais.
+3. Suivi : l'outil lit l'état de la commande (`/me/order/<n°>/status`) jusqu'à l'apparition du domaine, puis active le renouvellement automatique. Une commande « non payée » ou « justificatifs demandés » se règle dans l'espace client OVH (Commandes) ; une commande annulée fait échouer l'étape, qui peut être relancée.
+4. DNS : chaque enregistrement est remplacé (valeurs absentes supprimées, valeurs manquantes créées), puis la zone est appliquée (`refresh`). Sur un domaine neuf, les enregistrements de parking d'OVH sur l'apex et `www` (A, AAAA, marqueurs TXT `1|…` et `3|welcome`) sont remplacés ; les MX et le SPF d'OVH restent. OVH n'a pas de type ALIAS : l'outil n'écrit que des `A`.
+5. Adresse de contact du site (`contact@client.fr`) : redirection gratuite d'OVH, attachée à tout domaine du compte sans offre email ; l'outil pose les MX d'OVH (`mx0` à `mx4.mail.ovh.net`) sur les domaines qu'il a achetés.
+6. Un job quotidien rafraîchit la date d'expiration ; le tableau de bord signale un domaine à moins de 30 jours sans renouvellement automatique.
 
 ## Scaleway (phase 4)
 
@@ -292,7 +328,7 @@ Tant que l'intégration Gandi n'est pas configurée, le wizard force « domaine 
 ## Resend (phase 6)
 
 1. Sur resend.com : API Keys > Create API Key, permission **Full access** (l'outil gère les domaines). Copier la clé dans Paramètres > Intégrations > Resend. L'expéditeur est facultatif : par défaut `<Agence> <no-reply@<domaine technique>>`.
-2. « Configurer le domaine d'envoi » : l'outil déclare le domaine technique chez Resend (région `eu-west-1`), écrit les enregistrements SPF et DKIM dans LiveDNS si Gandi est configuré (sinon ils sont affichés à créer à la main), puis demande la vérification. Relancer le bouton après quelques minutes jusqu'à l'état « vérifié ». « Tester » affiche l'état du domaine.
+2. « Configurer le domaine d'envoi » : l'outil déclare le domaine technique chez Resend (région `eu-west-1`), écrit les enregistrements SPF et DKIM dans la zone DNS OVH si OVH est configuré (sinon ils sont affichés à créer à la main), puis demande la vérification. Relancer le bouton après quelques minutes jusqu'à l'état « vérifié ». « Tester » affiche l'état du domaine.
 3. « Envoyer un email de test » envoie un message à l'adresse de l'admin connecté.
 4. Paramètres > Agence > Email des alertes : destinataire des alertes (domaine qui expire sous 30 jours, HTTPS en échec, déploiement en erreur). Une alerte par sujet et par jour.
 5. Les messages des formulaires sont enregistrés avant tout envoi. En cas de panne Resend, le worker réessaie pendant plusieurs heures ; un message toujours « non transmis » sur la page du site peut être renvoyé d'un clic.
@@ -333,12 +369,17 @@ Tant que l'intégration Gandi n'est pas configurée, le wizard force « domaine 
 3. Déploiement d'un site sur ce serveur (préproduction puis production).
 4. Suppression du serveur depuis l'outil une fois vidé ; vérification dans la console Scaleway qu'il ne reste ni instance, ni volume, ni IP.
 
-## Checklist de validation de la phase 3
+## Checklist de validation de la phase 3 (registrar OVH)
 
-1. Jeton testé avec succès, contact propriétaire enregistré.
-2. Étape 1 du wizard : vérification de disponibilité réelle avec prix, suggestions d'extensions.
-3. Achat d'un domaine de test peu cher après confirmation ; la console affiche la commande, l'enregistrement et le renouvellement automatique ; la date d'expiration apparaît.
-4. DNS créés automatiquement (apex, www, préproduction) ; HTTPS émis sur la préproduction puis la production.
+1. Compte OVH : SIREN et raison sociale renseignés, moyen de paiement par défaut valide.
+2. Clés créées avec les seuls droits du tableau ci-dessus ; « Tester la connexion » affiche le compte. Facultatif, depuis un poste de développement : `TEST_OVH_APPLICATION_KEY`, `TEST_OVH_APPLICATION_SECRET` et `TEST_OVH_CONSUMER_KEY` puis `pnpm test ovh.live` (lecture seule, aucun achat).
+3. Étape 1 du wizard : disponibilité réelle avec prix TTC (≈ 7,79 € pour un `.fr`), suggestions d'extensions.
+4. Achat d'un domaine de test peu cher (`.fr`) après confirmation : la console affiche le numéro de commande OVH, l'enregistrement, puis le renouvellement automatique ; la date d'expiration apparaît ; la commande est visible et payée dans l'espace client OVH.
+5. Relancer l'étape « Nom de domaine » après l'achat : aucune seconde commande dans l'espace client.
+6. DNS créés automatiquement (apex, www, préproduction) dans la zone OVH, parking d'OVH remplacé ; HTTPS émis sur la préproduction puis la production.
+7. Adresse de contact créée : un email envoyé à `contact@<domaine de test>` arrive à l'adresse habituelle choisie.
+8. « Configurer le domaine d'envoi » (Resend) écrit le SPF et le DKIM dans la zone OVH du domaine technique et le domaine passe « vérifié ».
+9. `auscii.com` et ses emails inchangés (zone DNS et redirections non modifiées).
 
 ## Checklist de validation de la phase 2
 

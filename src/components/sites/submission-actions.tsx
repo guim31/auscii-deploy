@@ -32,7 +32,7 @@ export function ResendSubmissionButton({ submissionId }: { submissionId: string 
   );
 }
 
-/** Creates again the contact address of the site (after a Gandi refusal, for instance). */
+/** Creates again the contact address of the site (after a registrar refusal, for instance). */
 export function RetryMailAliasButton({ siteId }: { siteId: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
