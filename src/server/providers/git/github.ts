@@ -113,7 +113,16 @@ export class GitHubProvider implements GitProvider {
   private async open(repo: string, token: string): Promise<SimpleGit> {
     const dir = this.workDir(repo);
     await mkdir(dir, { recursive: true });
-    const git = simpleGit({ baseDir: dir });
+    // simple-git reads git's English messages (e.g. checkIsRepo): force the C locale so a
+    // French (or any other) system language does not turn "not a repository" into a crash.
+    // Inherited GIT_* variables (GIT_EDITOR, GIT_DIR…) are dropped: simple-git refuses some
+    // of them, and none should leak from the host into these isolated work copies.
+    const git = simpleGit({ baseDir: dir }).env({
+      ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_"))),
+      LC_ALL: "C",
+      LANG: "C",
+      LANGUAGE: "C",
+    });
     if (!(await git.checkIsRepo())) await git.init();
     await git.addConfig("user.name", COMMITTER.name, false, "local");
     await git.addConfig("user.email", COMMITTER.email, false, "local");
@@ -180,7 +189,7 @@ export class GitHubProvider implements GitProvider {
     tag: string;
     commitSha?: string;
   }): Promise<{ commitSha: string; tag: string }> {
-    const { creds, tokens } = this.ready();
+    const { tokens } = this.ready();
     const token = await tokens.token();
     const git = await this.open(input.repo, token);
     try {
