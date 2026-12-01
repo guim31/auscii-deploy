@@ -59,19 +59,21 @@ test("full wizard: domain, provisioning, upload, staging, production", async ({ 
   await page.getByRole("button", { name: "Commencer" }).click();
   await expect(page).toHaveURL(/step-1/);
 
+  await page.getByRole("radio", { name: /Non, il faut en acheter un/ }).click();
   // The demo registrar marks about one name in ten as taken: try a few candidates.
   let domain = "";
   for (let attempt = 0; attempt < 5; attempt++) {
     domain = `fleuriste-rose-${Date.now().toString(36)}${attempt}.fr`;
-    await page.getByLabel("Nom de domaine souhaité").fill(domain);
+    await page.getByLabel("Quel nom souhaitez-vous ?").fill(domain);
     await page.getByRole("button", { name: "Vérifier" }).click();
     const check = page.getByTestId("domain-check");
     await expect(check).toContainText(domain);
     if ((await check.textContent())?.includes("est disponible")) break;
   }
   await expect(page.getByTestId("domain-check")).toContainText("est disponible");
-  await page.getByLabel("Email de réception du formulaire de contact").fill("rose@example.com");
   await page.getByTestId("confirm-purchase").check();
+  await page.getByRole("radio", { name: /adresse qu'il utilise déjà/ }).click();
+  await page.getByLabel("Son adresse email").fill("rose@example.com");
   const serverConfirm = page.getByText("Je confirme la commande de ce serveur");
   if (await serverConfirm.isVisible().catch(() => false)) await serverConfirm.click();
   await page.getByTestId("start-provisioning").click();
