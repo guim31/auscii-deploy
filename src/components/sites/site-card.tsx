@@ -115,18 +115,27 @@ export function SiteCard({ site }: { site: SiteCardData }) {
         </div>
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent wide className="h-[85vh] p-0">
-          <DialogHeader className="border-b px-6 pt-6 pb-4">
-            <DialogTitle>{site.clientName}</DialogTitle>
-            <DialogDescription>
-              {site.domain ?? "Aperçu"} · version actuellement en ligne
-            </DialogDescription>
+        <DialogContent wide className="flex h-[90vh] flex-col gap-0 overflow-hidden p-0">
+          <DialogHeader className="shrink-0 flex-row items-center gap-4 border-b px-6 py-4 pr-14">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <DialogTitle>{site.clientName}</DialogTitle>
+              <DialogDescription>
+                {site.domain ?? "Aperçu"} · version actuellement en ligne
+              </DialogDescription>
+            </div>
+            {site.previewSrc && (
+              <Button size="sm" variant="outline" asChild>
+                <a href={site.previewSrc} target="_blank" rel="noreferrer">
+                  <ExternalLinkIcon /> Ouvrir en grand
+                </a>
+              </Button>
+            )}
           </DialogHeader>
           {site.previewSrc && (
             <iframe
               src={site.previewSrc}
               title={`Aperçu de ${site.clientName}`}
-              className="size-full flex-1 rounded-b-xl bg-white"
+              className="min-h-0 w-full flex-1 bg-white"
               sandbox="allow-scripts allow-forms allow-popups allow-modals"
               referrerPolicy="no-referrer"
             />

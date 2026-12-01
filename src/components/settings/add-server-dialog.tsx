@@ -70,7 +70,7 @@ export function AddServerDialog({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent wide className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Ajouter un serveur existant</DialogTitle>
+            <DialogTitle>Déclarer un serveur loué à la main</DialogTitle>
             <DialogDescription>
               Réservé à l&apos;équipe technique. Pour un serveur Debian 12 loué à la main chez un
               hébergeur : lancez d&apos;abord le script d&apos;installation, puis renseignez le
@@ -95,7 +95,7 @@ export function AddServerDialog({
                 <CopyIcon /> Copier
               </Button>
             </div>
-            <pre className="max-h-48 overflow-auto rounded-md bg-slate-950 p-3 font-mono text-xs text-slate-200">
+            <pre className="max-h-48 overflow-auto rounded-md bg-slate-950 p-3 font-mono text-xs whitespace-pre text-slate-200">
               {script}
             </pre>
             <p className="text-muted-foreground text-xs">
@@ -126,7 +126,7 @@ export function AddServerDialog({
               <Input id="srv-port" type="number" value={form.sshPort} onChange={set("sshPort")} />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="srv-vcpus">vCPU</Label>
+              <Label htmlFor="srv-vcpus">Processeurs (vCPU)</Label>
               <Input id="srv-vcpus" type="number" value={form.vcpus} onChange={set("vcpus")} />
             </div>
             <div className="flex flex-col gap-1.5">
