@@ -61,7 +61,7 @@ Le champ `Site.runtime` porte ce choix. Le reste de l'outil (wizard, dashboard, 
 
 - `User` (email, hash, role `admin|manager`), `Session`
 - `Server` : provider, providerId, name, ip, sshUser, status `ordering|bootstrapping|ready|error|retired`, offer, zone, vcpus, monthlyPrice, metrics (JSON : load15, ramUsedPct, diskUsedPct, diskFreeBytes, sitesCount, collectedAt), isDemo
-- `AppSetting` : clé/valeur JSON (demoMode, techDomain, previewSubdomain, defaultOffer, defaultZone, domainContact (ancienne clé `gandiContact` lue en repli), capacity)
+- `AppSetting` : clé/valeur JSON (demoMode, techDomain, previewSubdomain, defaultOffer, defaultZone, protectedDomains, domainContact (ancienne clé `gandiContact` lue en repli), capacity)
 - `Site` : slug, clientName, domain, previewHost, serverId, runtime `static`, status `draft|provisioning|ready|preview|live|error`, formsEmail, gitRepo, previewToken, stagingReleaseId, liveReleaseId, screenshotPath, isDemo
 - `Domain` : siteId, fqdn, registrar, orderId, orderStatus, price, expiresAt, dnsConfigured
 - `Release` : siteId, version, commitSha, gitTag, archiveHash, analysisReport (JSON), createdBy

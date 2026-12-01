@@ -15,6 +15,7 @@ import { collectAllMetrics } from "../jobs/maintenance";
 import { createUserWithPassword } from "../users";
 import { PASSWORD_MIN_LENGTH } from "../auth";
 import { mergeIntegrationFields } from "../integrations";
+import { protectedDomainOf } from "../providers/domain/protected";
 import { matchesCurrentMode, OTHER_MODE_ERROR } from "../mode";
 import { isValidFqdn } from "@/lib/slug";
 
@@ -209,7 +210,9 @@ export async function setupSendingDomainAction(): Promise<Result<{ domain: Sendi
     const ovh = await loadCredentials("ovh");
     let dnsWritten = false;
     if (ovh?.applicationKey && domain.records.length > 0) {
-      await new OvhProvider(ovh).setRecords(settings.techDomain, domain.records);
+      await new OvhProvider(ovh, undefined, {
+        protectedDomains: settings.protectedDomains,
+      }).setRecords(settings.techDomain, domain.records);
       dnsWritten = true;
     }
     if (domain.status !== "verified") domain = await resend.verifyDomain(domain.id);
@@ -268,6 +271,18 @@ const domainField = (label: string) =>
 const agencySchema = z.object({
   agencyName: z.string().trim().min(1, "Nom de l'agence requis").max(80),
   techDomain: domainField("Domaine technique"),
+  protectedDomains: z
+    .string()
+    .transform((v) =>
+      v
+        .split(/[\s,;]+/)
+        .map((d) => d.trim().toLowerCase())
+        .filter(Boolean),
+    )
+    .refine(
+      (list) => list.every((d) => isValidFqdn(d)),
+      "Domaines protégés : noms de domaine séparés par des virgules (exemple : auscii.com)",
+    ),
   previewDomain: domainField("Domaine des préproductions").or(z.literal("")),
   previewSubdomain: z
     .string()
@@ -339,6 +354,15 @@ export async function saveAgencyAction(input: Record<string, string>): Promise<R
   }
   await setSetting("agencyName", d.agencyName);
   await setSetting("alertEmail", d.alertEmail);
+  const clash = [d.techDomain, d.previewDomain]
+    .filter(Boolean)
+    .find((name) => protectedDomainOf(name, d.protectedDomains));
+  if (clash)
+    return {
+      ok: false,
+      error: `${clash} est un domaine protégé : l'outil ne pourrait pas y écrire ses réglages DNS.`,
+    };
+  await setSetting("protectedDomains", d.protectedDomains);
   await setSetting("techDomain", d.techDomain);
   await setSetting("previewDomain", d.previewDomain);
   await setSetting("previewSubdomain", d.previewSubdomain);

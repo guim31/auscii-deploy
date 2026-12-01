@@ -1,5 +1,6 @@
 import { prisma } from "./db";
 import { env } from "./env";
+import { DEFAULT_PROTECTED_DOMAINS, protectedDomainOf } from "./providers/domain/protected";
 
 export type CapacityThresholds = {
   diskUsedPctMax: number;
@@ -25,6 +26,11 @@ export type Settings = {
   agencyName: string;
   /** Recipient of the agency alerts (domain expiry, HTTPS failures, failed deployments). */
   alertEmail: string;
+  /**
+   * Domains the tool never buys nor writes to (DNS, email redirections), nor
+   * accepts for a site: auscii.com carries the agency's own email.
+   */
+  protectedDomains: string[];
   /** Public half of the pilot's SSH key, shown in the UI and embedded in the bootstrap script. */
   sshPublicKey: string;
   /**
@@ -60,6 +66,7 @@ export const DEFAULT_SETTINGS: Settings = {
   agencyName: "AUSCII",
   alertEmail: "",
   sshPublicKey: "",
+  protectedDomains: ["auscii.com"],
   domainContact: {
     email: "",
     orgName: "",
@@ -150,6 +157,14 @@ export function previewHostFor(slug: string, settings: PreviewSettings) {
 /** Domains a client site may never use: they carry the tool and the preproductions. */
 export function reservedDomains(settings: PreviewSettings): string[] {
   return [...new Set([settings.techDomain, previewZone(settings)].map((d) => d.toLowerCase()))];
+}
+
+/** The protected domain (setting) covering `fqdn`, or null. */
+export function protectedDomainFor(
+  fqdn: string,
+  settings: Pick<Settings, "protectedDomains">,
+): string | null {
+  return protectedDomainOf(fqdn, settings.protectedDomains ?? DEFAULT_PROTECTED_DOMAINS);
 }
 
 export function isReservedDomain(fqdn: string, settings: PreviewSettings): boolean {

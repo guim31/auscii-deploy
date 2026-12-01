@@ -12,6 +12,7 @@ import {
   type DomainOffer,
 } from "./ovh";
 import { describeOvhError, OvhClient, OvhError, ovhSignature } from "./ovh-client";
+import { DEFAULT_PROTECTED_DOMAINS, ProtectedDomainError, protectedDomainOf } from "./protected";
 
 type Call = { method: string; url: string; headers: Record<string, string>; body: unknown };
 type Reply = { status: number; body?: unknown };
@@ -762,5 +763,43 @@ describe("OvhProvider: credentials and errors", () => {
     });
     const err = await new OvhProvider(CREDS, impl).listOwned().catch((e: unknown) => e);
     expect((err as Error).message).not.toContain(CREDS.consumerKey);
+  });
+});
+
+describe("protected domains", () => {
+  it("matches the domain and its subdomains only", () => {
+    expect(protectedDomainOf("auscii.com", DEFAULT_PROTECTED_DOMAINS)).toBe("auscii.com");
+    expect(protectedDomainOf("Mail.AUSCII.com.", DEFAULT_PROTECTED_DOMAINS)).toBe("auscii.com");
+    expect(protectedDomainOf("auscii.fr", DEFAULT_PROTECTED_DOMAINS)).toBeNull();
+    expect(protectedDomainOf("notauscii.com", DEFAULT_PROTECTED_DOMAINS)).toBeNull();
+    expect(protectedDomainOf("x.client.fr", ["client.fr", ""])).toBe("client.fr");
+  });
+
+  it("refuses any purchase, DNS write or email redirection on auscii.com, without calling OVH", async () => {
+    const { impl, calls } = fakeFetch({});
+    const p = new OvhProvider(CREDS, impl);
+    await expect(
+      p.register("auscii.com", { email: "a@b.c" }, { expectedPrice: 8 }),
+    ).rejects.toBeInstanceOf(ProtectedDomainError);
+    await expect(
+      p.setRecords("auscii.com", [{ name: "@", type: "A", values: ["1.2.3.4"] }]),
+    ).rejects.toThrow(/domaine protégé auscii\.com/);
+    await expect(p.deleteRecords("auscii.com", "www", ["CNAME"])).rejects.toBeInstanceOf(
+      ProtectedDomainError,
+    );
+    await expect(p.setMailForward("auscii.com", "contact", "x@y.z")).rejects.toBeInstanceOf(
+      ProtectedDomainError,
+    );
+    expect(calls).toHaveLength(0);
+  });
+
+  it("follows the setting: other protected domains, and auscii.com only if listed", async () => {
+    const { impl, calls } = fakeFetch({ [`GET ${API}/domain/zone/auscii.com/record?`]: ok([]) });
+    const p = new OvhProvider(CREDS, impl, { protectedDomains: ["auscii.fr"] });
+    await expect(
+      p.setRecords("auscii.fr", [{ name: "x", type: "A", values: ["1.2.3.4"] }]),
+    ).rejects.toBeInstanceOf(ProtectedDomainError);
+    await p.deleteRecords("auscii.com", "www", ["CNAME"]);
+    expect(calls).toHaveLength(1);
   });
 });

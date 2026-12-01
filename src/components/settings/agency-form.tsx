@@ -33,6 +33,7 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
     agencyName: settings.agencyName,
     alertEmail: settings.alertEmail,
     techDomain: settings.techDomain,
+    protectedDomains: (settings.protectedDomains ?? []).join(", "),
     previewDomain: settings.previewDomain ?? "",
     previewSubdomain: settings.previewSubdomain,
     confirmPreviewChange: "",
@@ -116,6 +117,14 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
                 ? `Aperçus privés : client.${values.previewSubdomain}.${values.previewDomain}`
                 : `Vide : client.${values.previewSubdomain}.${values.techDomain} (déconseillé, même domaine que l'outil)`
             }
+          />
+          <Field
+            id="protectedDomains"
+            label="Domaines protégés"
+            value={values.protectedDomains}
+            onChange={set("protectedDomains")}
+            placeholder="auscii.com"
+            hint="Jamais achetés ni modifiés par l'outil (DNS, emails), refusés pour un site. auscii.com porte les emails de l'agence."
           />
           <Field
             id="previewSubdomain"

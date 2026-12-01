@@ -10,6 +10,7 @@ import type {
 import { ProviderNotConfiguredError } from "../types";
 import { cleanSecret } from "../http-utils";
 import { OvhClient, OvhError, query, type FetchLike, type OvhCredentials } from "./ovh-client";
+import { assertNotProtected, DEFAULT_PROTECTED_DOMAINS } from "./protected";
 
 export type { OvhCredentials };
 
@@ -210,7 +211,19 @@ export class OvhProvider implements DomainProvider {
   private readonly client: OvhClient | null;
   private readonly checkCache = new Map<string, { at: number; value: DomainAvailability }>();
 
-  constructor(creds: Partial<OvhCredentials> | null, fetchImpl?: FetchLike) {
+  private readonly protectedDomains: string[];
+
+  /**
+   * `protectedDomains` (setting of the same name, auscii.com by default): no
+   * purchase, DNS write or email redirection is ever made on them or their
+   * subdomains.
+   */
+  constructor(
+    creds: Partial<OvhCredentials> | null,
+    fetchImpl?: FetchLike,
+    opts: { protectedDomains?: string[] } = {},
+  ) {
+    this.protectedDomains = opts.protectedDomains ?? DEFAULT_PROTECTED_DOMAINS;
     const ak = cleanSecret(creds?.applicationKey);
     const as = cleanSecret(creds?.applicationSecret);
     const ck = cleanSecret(creds?.consumerKey);
@@ -318,6 +331,7 @@ export class OvhProvider implements DomainProvider {
   ): Promise<DomainOrder> {
     void contact;
     const name = fqdn.toLowerCase();
+    assertNotProtected(name, this.protectedDomains);
     const existing = await this.getDomain(name);
     if (existing) {
       return existing.status === "active"
@@ -625,6 +639,7 @@ export class OvhProvider implements DomainProvider {
    * name. OVH has no ALIAS type: it is refused.
    */
   async setRecords(zone: string, records: DnsRecord[]): Promise<void> {
+    assertNotProtected(zone, this.protectedDomains);
     let changed = false;
     for (const r of records) {
       if (r.type === "ALIAS")
@@ -669,6 +684,7 @@ export class OvhProvider implements DomainProvider {
     name: string,
     types: DnsRecordType[],
   ): Promise<DnsRecordType[]> {
+    assertNotProtected(zone, this.protectedDomains);
     const removed: DnsRecordType[] = [];
     const sub = subDomainOf(name);
     for (const type of types) {
@@ -687,6 +703,7 @@ export class OvhProvider implements DomainProvider {
    * redirection of the address to another destination is replaced.
    */
   async setMailForward(fqdn: string, local: string, destination: string): Promise<void> {
+    assertNotProtected(fqdn, this.protectedDomains);
     const domain = encodeURIComponent(fqdn.toLowerCase());
     const from = `${local}@${fqdn}`.toLowerCase();
     const base = `/email/domain/${domain}/redirection`;

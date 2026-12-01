@@ -75,7 +75,7 @@ export async function getProviders(opts?: { demo?: boolean }): Promise<Providers
   ]);
   return {
     demo: false,
-    domain: new OvhProvider(ovh),
+    domain: new OvhProvider(ovh, undefined, { protectedDomains: settings.protectedDomains }),
     cloud: new ScalewayProvider(scaleway),
     git: new GitHubProvider(github),
     // Same fallback as the settings test email: an empty sender field must not

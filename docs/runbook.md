@@ -7,9 +7,9 @@ Ce document décrit l'installation, l'exploitation et la reprise du pilote, puis
 | Service                           | À préparer                                                                                                                                                                                                                             | Utilisé pour                                                  |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Scaleway                          | Projet, clé API (Instances), zone par défaut ; un seau Object Storage et une clé IAM dédiée aux sauvegardes                                                                                                                            | Commande des VPS sites, sauvegardes du pilote                 |
-| OVH (registrar)                   | Compte OVH d'AUSCII (celui d'`auscii.com`) avec un moyen de paiement **par défaut**, raison sociale et SIREN renseignés ; clés d'API créées avec les seuls droits listés plus bas                                                      | Achat de domaines, DNS, redirections email                    |
-| Domaine technique                 | Un domaine dédié acheté chez OVH (ex. `auscii.fr`). `auscii.com` reste chez OVH avec ses emails et n'est jamais modifié par l'outil                                                                                                    | Outil (`deploy.…`), domaine d'envoi des emails                |
-| Domaine des aperçus               | Un **second** domaine, distinct du domaine technique (ex. `auscii-preview.fr`), chez OVH avec les DNS d'OVH                                                                                                                            | Aperçus de l'étape 3 (`apercu.…`) et préproductions des sites |
+| OVH (registrar)                   | Un **compte OVH dédié à l'outil**, au nom d'AUSCII, distinct de celui qui détient `auscii.com` ; moyen de paiement **par défaut**, raison sociale et SIREN renseignés ; clés d'API avec les seuls droits listés plus bas               | Achat de domaines, DNS, redirections email                    |
+| Domaine technique                 | Un domaine dédié (`auscii.fr`), acheté à la main sur le compte OVH de l'outil. `auscii.com` reste sur le compte OVH historique avec ses emails et n'est jamais modifié                                                                 | Outil (`deploy.…`), domaine d'envoi des emails                |
+| Domaine des aperçus               | Un **second** domaine (`auscii-preview.fr`), acheté à la main sur le compte OVH de l'outil, avec les DNS d'OVH                                                                                                                         | Aperçus de l'étape 3 (`apercu.…`) et préproductions des sites |
 | GitHub                            | Une organisation AUSCII, une GitHub App installée dessus (permissions : contents et administration des dépôts), une clé de déploiement en lecture sur `auscii-deploy`, un PAT classique `read:packages`. Aucun compte pour les gérants | Un repo par site, images et fichiers du pilote                |
 | Resend                            | Compte et clé API (accès complet). Le domaine d'envoi est le domaine technique, déclaré et vérifié depuis l'outil                                                                                                                      | Formulaires, alertes                                          |
 | Anthropic                         | Clé API (console.anthropic.com). Modèle `claude-opus-5` par défaut, modifiable dans Paramètres > Intégrations                                                                                                                          | Rapport de relecture à l'étape 3                              |
@@ -268,17 +268,20 @@ Tant que l'intégration OVH n'est pas configurée, le wizard force « domaine d�
 
 ## OVH (registrar, phase 3, OVH depuis le 01/12/2026)
 
-L'outil achète les domaines et écrit les DNS chez OVH, dans le compte OVH d'AUSCII (celui qui porte `auscii.com`). L'outil ne touche jamais `auscii.com` ni ses emails : il n'écrit que dans les zones des domaines qu'il achète, du domaine technique et du domaine des préproductions.
+L'outil achète les domaines et écrit les DNS chez OVH. Il n'écrit que dans les zones des domaines qu'il achète, du domaine technique et du domaine des préproductions ; `auscii.com`, qui porte les emails d'AUSCII, ne doit jamais être touché.
 
-### Préparer le compte OVH
+**Recommandé : un compte OVH dédié à l'outil.** Créer un nouveau compte OVH (identifiant `xx12345-ovh` distinct), au nom d'AUSCII, **distinct du compte qui détient `auscii.com`**. Les clés d'API sont rattachées à un compte : créées sur le compte dédié, elles ne peuvent techniquement ni voir ni modifier `auscii.com`, sa zone DNS ou ses emails, même en cas de bug ou de fuite des clés. Deux garde-fous s'ajoutent dans l'outil : le réglage « Domaines protégés » (Paramètres > Agence, `auscii.com` par défaut), sur lesquels l'adaptateur OVH refuse tout achat, toute écriture DNS et toute redirection email, et le refus de ces domaines à l'étape 1 du wizard.
 
-1. Espace client OVH > Mon compte : forme juridique « société », raison sociale, adresse et **SIREN** renseignés. Le titulaire de chaque domaine acheté est ce compte : l'AFNIC exige le SIREN pour qu'une société soit titulaire d'un `.fr`, et OVH refuse la commande sinon (l'outil affiche alors le refus).
-2. Espace client OVH > Moyens de paiement : un moyen de paiement **par défaut** valide (carte ou prélèvement SEPA). Les achats sont payés avec lui, sans intervention ; sans moyen par défaut, l'outil refuse d'acheter.
-3. Le domaine technique (`auscii.fr`) et le domaine des préproductions (`auscii-preview.fr`) sont dans ce compte avec les DNS d'OVH (« DNS OVHcloud », type `hosted`), pour que l'outil crée lui-même leurs enregistrements.
+### Préparer le compte OVH de l'outil
+
+1. Créer le compte dédié sur ovhcloud.com (compte « entreprise », filiale France), au nom d'AUSCII, avec une adresse email de l'agence qui n'est pas sur `auscii.com` si possible (sinon, l'adresse habituelle convient : elle ne donne aucun droit sur l'autre compte). Activer la double authentification.
+2. Espace client OVH > Mon compte : forme juridique « société », raison sociale, adresse et **SIREN** renseignés. Le titulaire de chaque domaine acheté est ce compte : l'AFNIC exige le SIREN pour qu'une société soit titulaire d'un `.fr`, et OVH refuse la commande sinon (l'outil affiche alors le refus).
+3. Espace client OVH > Moyens de paiement : un moyen de paiement **par défaut** valide (carte ou prélèvement SEPA). Les achats sont payés avec lui, sans intervention ; sans moyen par défaut, l'outil refuse d'acheter.
+4. Acheter **à la main**, sur ce compte dédié, le domaine technique `auscii.fr` et le domaine des préproductions `auscii-preview.fr`, avec les DNS d'OVH (« DNS OVHcloud », type `hosted`), pour que l'outil crée lui-même leurs enregistrements.
 
 ### Créer les clés d'API
 
-Sur <https://auth.eu.ovhcloud.com/api/createToken> (connecté au compte OVH d'AUSCII), nom « auscii-deploy », validité **illimitée**, et **uniquement** ces droits (un par ligne, méthode puis chemin) :
+Sur <https://auth.eu.ovhcloud.com/api/createToken> (connecté au **compte OVH dédié à l'outil**, jamais à celui d'`auscii.com`), nom « auscii-deploy », validité **illimitée**, et **uniquement** ces droits (un par ligne, méthode puis chemin) :
 
 | Méthode | Chemin               | Pour                                                                |
 | ------- | -------------------- | ------------------------------------------------------------------- |
@@ -371,15 +374,16 @@ Aucun droit sur `/me` en écriture, `/me/contact`, `/domain/*/changeContact`, `/
 
 ## Checklist de validation de la phase 3 (registrar OVH)
 
-1. Compte OVH : SIREN et raison sociale renseignés, moyen de paiement par défaut valide.
-2. Clés créées avec les seuls droits du tableau ci-dessus ; « Tester la connexion » affiche le compte. Facultatif, depuis un poste de développement : `TEST_OVH_APPLICATION_KEY`, `TEST_OVH_APPLICATION_SECRET` et `TEST_OVH_CONSUMER_KEY` puis `pnpm test ovh.live` (lecture seule, aucun achat).
-3. Étape 1 du wizard : disponibilité réelle avec prix TTC (≈ 7,79 € pour un `.fr`), suggestions d'extensions.
-4. Achat d'un domaine de test peu cher (`.fr`) après confirmation : la console affiche le numéro de commande OVH, l'enregistrement, puis le renouvellement automatique ; la date d'expiration apparaît ; la commande est visible et payée dans l'espace client OVH.
-5. Relancer l'étape « Nom de domaine » après l'achat : aucune seconde commande dans l'espace client.
-6. DNS créés automatiquement (apex, www, préproduction) dans la zone OVH, parking d'OVH remplacé ; HTTPS émis sur la préproduction puis la production.
-7. Adresse de contact créée : un email envoyé à `contact@<domaine de test>` arrive à l'adresse habituelle choisie.
-8. « Configurer le domaine d'envoi » (Resend) écrit le SPF et le DKIM dans la zone OVH du domaine technique et le domaine passe « vérifié ».
-9. `auscii.com` et ses emails inchangés (zone DNS et redirections non modifiées).
+1. Compte OVH dédié à l'outil, distinct de celui d'`auscii.com` : SIREN et raison sociale renseignés, moyen de paiement par défaut valide, `auscii.fr` et `auscii-preview.fr` présents. « Tester la connexion » affiche l'identifiant du compte **dédié**.
+2. Paramètres > Agence > Domaines protégés contient `auscii.com` ; l'étape 1 du wizard refuse `auscii.com`.
+3. Clés créées avec les seuls droits du tableau ci-dessus ; « Tester la connexion » affiche le compte. Facultatif, depuis un poste de développement : `TEST_OVH_APPLICATION_KEY`, `TEST_OVH_APPLICATION_SECRET` et `TEST_OVH_CONSUMER_KEY` puis `pnpm test ovh.live` (lecture seule, aucun achat).
+4. Étape 1 du wizard : disponibilité réelle avec prix TTC (≈ 7,79 € pour un `.fr`), suggestions d'extensions.
+5. Achat d'un domaine de test peu cher (`.fr`) après confirmation : la console affiche le numéro de commande OVH, l'enregistrement, puis le renouvellement automatique ; la date d'expiration apparaît ; la commande est visible et payée dans l'espace client OVH.
+6. Relancer l'étape « Nom de domaine » après l'achat : aucune seconde commande dans l'espace client.
+7. DNS créés automatiquement (apex, www, préproduction) dans la zone OVH, parking d'OVH remplacé ; HTTPS émis sur la préproduction puis la production.
+8. Adresse de contact créée : un email envoyé à `contact@<domaine de test>` arrive à l'adresse habituelle choisie.
+9. « Configurer le domaine d'envoi » (Resend) écrit le SPF et le DKIM dans la zone OVH du domaine technique et le domaine passe « vérifié ».
+10. `auscii.com` et ses emails inchangés (zone DNS et redirections non modifiées).
 
 ## Checklist de validation de la phase 2
 

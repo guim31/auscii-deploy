@@ -21,7 +21,7 @@
 
 ### Registrar : OVH à la place de Gandi (décision du 01/12/2026)
 
-L'outil achète les domaines et écrit les DNS chez **OVH**, et non plus chez Gandi : Gandi facture le `.fr` environ trois fois plus cher (23,98 € TTC par an contre 7,79 € chez OVH). L'outil n'était pas encore en production et aucun domaine n'existait chez Gandi : rien à migrer. Le registrar est le compte OVH qu'AUSCII a déjà (celui d'`auscii.com` et de ses emails, que l'outil ne touche jamais), configuré dans Paramètres > Services connectés. Le titulaire des domaines achetés est ce compte (raison sociale et SIREN réglés chez OVH). Il n'y a **pas de comparatif de registrars** dans l'interface : le gérant tape le domaine, voit la disponibilité et le prix, confirme ; seuls les libellés nomment OVH.
+L'outil achète les domaines et écrit les DNS chez **OVH**, et non plus chez Gandi : Gandi facture le `.fr` environ trois fois plus cher (23,98 € TTC par an contre 7,79 € chez OVH). L'outil n'était pas encore en production et aucun domaine n'existait chez Gandi : rien à migrer. Le registrar est un **compte OVH dédié à l'outil**, au nom d'AUSCII, distinct du compte qui détient `auscii.com` et ses emails : les clés d'API de l'outil ne peuvent ainsi jamais toucher `auscii.com`. Il est configuré dans Paramètres > Services connectés, et les domaines techniques `auscii.fr` et `auscii-preview.fr` y sont achetés à la main. En plus, un réglage « domaines protégés » (`auscii.com` par défaut) fait refuser à l'adaptateur tout achat et toute écriture sur ces domaines. Le titulaire des domaines achetés est ce compte (raison sociale et SIREN réglés chez OVH). Il n'y a **pas de comparatif de registrars** dans l'interface : le gérant tape le domaine, voit la disponibilité et le prix, confirme ; seuls les libellés nomment OVH.
 
 ## Dashboard
 
@@ -87,7 +87,7 @@ Console en temps réel, vrais logs, étapes reprises en cas d'erreur :
 
 - **Intégrations** : OVH, Scaleway, GitHub (organisation), Resend, Anthropic. Clés stockées chiffrées, jamais renvoyées au navigateur, bouton « Tester la connexion ».
 - **Serveurs** : liste, jauges CPU / mémoire / disque, bouton « Commander un serveur » (admin, avec prix), relevé des métriques à la demande, retrait d'un serveur vide.
-- **Agence** : domaine technique et sous-domaine de preview, offre et zone Scaleway par défaut, email de contact technique (le titulaire des domaines est le compte OVH de l'agence), seuils de capacité.
+- **Agence** : domaine technique et sous-domaine de preview, offre et zone Scaleway par défaut, email de contact technique (le titulaire des domaines est le compte OVH de l'outil), domaines protégés (`auscii.com` par défaut : jamais achetés ni modifiés, refusés pour un site), seuils de capacité.
 - **Utilisateurs** : 2 à 5 comptes, rôles `admin` (paramètres, achats) et `gérant` (déploiements).
 
 ## Mode démo
