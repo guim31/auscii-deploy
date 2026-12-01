@@ -1,11 +1,12 @@
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/server/db";
 import { requireUser } from "@/server/session";
+import { matchesCurrentMode } from "@/server/mode";
+import { previewUrl } from "@/server/releases/preview-url";
 import { getSettings, previewHostFor } from "@/server/settings";
 import { LaunchStep, type DeploymentView } from "@/components/wizard/launch-step";
 import type { StepState } from "@/server/jobs/pipeline";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { previewPath } from "@/server/preview";
 import { TriangleAlertIcon } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -44,16 +45,17 @@ export default async function Step4Page({
   searchParams,
 }: {
   params: Promise<{ siteId: string }>;
-  searchParams: Promise<{ release?: string }>;
+  searchParams: Promise<{ release?: string | string[] }>;
 }) {
   await requireUser();
   const { siteId } = await params;
-  const { release: releaseParam } = await searchParams;
+  const { release: rawRelease } = await searchParams;
+  const releaseParam = typeof rawRelease === "string" ? rawRelease : undefined;
   const site = await prisma.site.findUnique({
     where: { id: siteId },
     include: { releases: { orderBy: { version: "desc" }, take: 1 } },
   });
-  if (!site) notFound();
+  if (!site || !(await matchesCurrentMode(site))) notFound();
   const releaseId = releaseParam ?? site.stagingReleaseId ?? site.releases[0]?.id;
   if (!releaseId) redirect(`/deploy/${siteId}/step-3`);
   const release = await prisma.release.findFirst({ where: { id: releaseId, siteId } });
@@ -62,9 +64,10 @@ export default async function Step4Page({
     return (
       <Alert variant="warning">
         <TriangleAlertIcon />
-        <AlertTitle>Préparation non terminée</AlertTitle>
+        <AlertTitle>Infrastructure incomplète</AlertTitle>
         <AlertDescription>
-          Terminez d'abord l'étape 2 (Préparation) avant de mettre le site en ligne.
+          Terminez d'abord l'étape 2 (préparation de l'hébergement) avant de mettre le site en
+          ligne.
         </AlertDescription>
       </Alert>
     );
@@ -87,11 +90,11 @@ export default async function Step4Page({
     <LaunchStep
       siteId={siteId}
       releaseId={release.id}
-      releasePreviewPath={previewPath(release.id)}
       version={release.version}
       domain={site.domain}
       previewUrl={`https://${previewHost}`}
       previewSecretUrl={`https://${previewHost}/__preview/${site.previewToken}`}
+      localPreviewUrl={previewUrl(release.id)}
       demo={site.isDemo}
       stagingDone={site.stagingReleaseId === release.id}
       liveDone={site.liveReleaseId === release.id}

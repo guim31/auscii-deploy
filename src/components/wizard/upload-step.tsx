@@ -30,13 +30,24 @@ import { cn } from "@/lib/utils";
 export type ReleaseView = {
   id: string;
   version: number;
-  previewPath: string;
   createdAt: string;
   sizeBytes: number;
   fileCount: number;
+  /** Without page texts (analysisForClient). */
   analysis: Analysis | null;
   aiReport: AiReport | null;
+  /** Signed preview URL, computed on the server (previewUrl). */
+  previewUrl: string;
 };
+
+/** Same limit as the server (MAX_ZIP_BYTES), checked before sending. */
+const MAX_ZIP_MB = 50;
+/** The report usually takes well under a minute; past this, offer to start it again. */
+const AI_REPORT_WAIT_MS = 3 * 60_000;
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n > 1 ? many : one}`;
+}
 
 function IssueIcon({ level }: { level: "error" | "warn" | "info" | "ok" }) {
   if (level === "error") return <XCircleIcon className="text-destructive size-4 shrink-0" />;
@@ -83,18 +94,23 @@ export function UploadStep({
   const [previewKey, setPreviewKey] = useState(0);
   // AI reports fetched after the initial render, keyed by release id.
   const [fetchedReports, setFetchedReports] = useState<Record<string, AiReport>>({});
+  // Releases whose report did not arrive in time: polling stopped, "Relancer" shown.
+  const [reportTimedOut, setReportTimedOut] = useState<Record<string, boolean>>({});
   const inputRef = useRef<HTMLInputElement>(null);
   const aiReport = current ? (current.aiReport ?? fetchedReports[current.id] ?? null) : null;
+  const waitingReport = Boolean(current && !aiReport && !reportTimedOut[current.id]);
 
   useEffect(() => {
-    if (!current || current.aiReport || fetchedReports[current.id]) return;
+    if (!current || !waitingReport) return;
     const releaseId = current.id;
+    const deadline = Date.now() + AI_REPORT_WAIT_MS;
     let stop = false;
     let timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
-      const report = await getAiReportAction(releaseId);
+      const report = await getAiReportAction(releaseId).catch(() => null);
       if (stop) return;
       if (report) setFetchedReports((prev) => ({ ...prev, [releaseId]: report }));
+      else if (Date.now() > deadline) setReportTimedOut((prev) => ({ ...prev, [releaseId]: true }));
       else timer = setTimeout(poll, 2500);
     };
     timer = setTimeout(poll, 1500);
@@ -102,20 +118,24 @@ export function UploadStep({
       stop = true;
       clearTimeout(timer);
     };
-  }, [current, fetchedReports]);
+  }, [current, waitingReport]);
 
   const upload = useCallback(
     (file: File) => {
+      if (uploading) return;
       if (!/\.zip$/i.test(file.name)) {
-        toast.error("Choisissez le dossier du site au format .zip.");
+        toast.error("Déposez le dossier du site au format .zip.");
+        return;
+      }
+      if (file.size > MAX_ZIP_MB * 1024 ** 2) {
+        toast.error(`Fichier trop lourd (maximum ${MAX_ZIP_MB} Mo).`);
         return;
       }
       setUploading(true);
       setProgress(0);
-      const form = new FormData();
-      form.append("file", file);
       const xhr = new XMLHttpRequest();
       xhr.open("POST", `/api/sites/${siteId}/upload`);
+      xhr.setRequestHeader("Content-Type", "application/zip");
       xhr.upload.onprogress = (e) =>
         e.lengthComputable && setProgress(Math.round((e.loaded / e.total) * 100));
       xhr.onload = () => {
@@ -124,41 +144,42 @@ export function UploadStep({
           error?: string;
           releaseId?: string;
           version?: number;
-          previewPath?: string;
           analysis?: Analysis;
+          previewUrl?: string;
         } = {};
         try {
           body = JSON.parse(xhr.responseText);
         } catch {
           /* ignore */
         }
-        if (xhr.status >= 400 || !body.releaseId || !body.previewPath) {
-          toast.error(body.error ?? "L'envoi n'a pas abouti. Réessayez.");
+        if (xhr.status >= 400 || !body.releaseId) {
+          toast.error(body.error ?? "Échec de l'envoi");
           return;
         }
         toast.success(`Version ${body.version} reçue`);
         setCurrent({
           id: body.releaseId,
           version: body.version!,
-          previewPath: body.previewPath,
           createdAt: new Date().toISOString(),
           sizeBytes: body.analysis?.sizeBytes ?? 0,
           fileCount: body.analysis?.fileCount ?? 0,
           analysis: body.analysis ?? null,
           aiReport: null,
+          previewUrl: body.previewUrl ?? "",
         });
       };
       xhr.onerror = () => {
         setUploading(false);
-        toast.error("L'envoi n'a pas abouti. Vérifiez votre connexion puis réessayez.");
+        toast.error("Échec de l'envoi, vérifiez la connexion et réessayez.");
       };
-      xhr.send(form);
+      xhr.send(file);
     },
-    [siteId],
+    [siteId, uploading],
   );
 
   const analysis = current?.analysis ?? null;
-  const unwiredForms = analysis?.forms.filter((f) => !f.wired).length ?? 0;
+  const unwiredForms =
+    analysis?.forms.filter((f) => (f.kind ?? "contact") === "contact" && !f.wired).length ?? 0;
 
   async function retryReport() {
     if (!current) return;
@@ -166,12 +187,13 @@ export function UploadStep({
     const res = await retryAiReportAction(current.id);
     setRetrying(false);
     if (!res.ok) return void toast.error(res.error);
-    toast.success("Nouvelle relecture demandée");
+    toast.success("Nouvelle analyse demandée");
     setFetchedReports((prev) => {
       const next = { ...prev };
       delete next[current.id];
       return next;
     });
+    setReportTimedOut((prev) => ({ ...prev, [current.id]: false }));
     setCurrent({ ...current, aiReport: null });
   }
 
@@ -181,7 +203,11 @@ export function UploadStep({
     const res = await fixFormsAction(current.id);
     setFixing(false);
     if (!res.ok) return void toast.error(res.error);
-    toast.success(`${res.fixed} formulaire(s) corrigé(s)`);
+    toast.success(
+      res.fixed > 0
+        ? `${plural(res.fixed, "formulaire corrigé", "formulaires corrigés")}`
+        : "Aucun formulaire à corriger",
+    );
     setCurrent({ ...current, analysis: res.analysis });
     setPreviewKey((k) => k + 1);
   }
@@ -192,30 +218,40 @@ export function UploadStep({
         <CardHeader>
           <CardTitle>Déposer le site</CardTitle>
           <CardDescription>
-            Le dossier du site préparé avec Claude Code, compressé au format .zip (50 Mo maximum).
-            Il est vérifié puis affiché ici, avant toute mise en ligne.
+            Le dossier du site créé avec Claude Code, compressé en .zip (50 Mo max). Le fichier est
+            vérifiée puis prévisualisée ici avant toute mise en ligne.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div
             role="button"
-            tabIndex={0}
-            onClick={() => inputRef.current?.click()}
-            onKeyDown={(e) => e.key === "Enter" && inputRef.current?.click()}
+            tabIndex={uploading ? -1 : 0}
+            aria-disabled={uploading}
+            aria-describedby="dropzone-help"
+            onClick={() => !uploading && inputRef.current?.click()}
+            onKeyDown={(e) => {
+              if (uploading || (e.key !== "Enter" && e.key !== " ")) return;
+              e.preventDefault();
+              inputRef.current?.click();
+            }}
             onDragOver={(e) => {
               e.preventDefault();
-              setDragging(true);
+              if (!uploading) setDragging(true);
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={(e) => {
               e.preventDefault();
               setDragging(false);
               const file = e.dataTransfer.files[0];
-              if (file) upload(file);
+              if (file && !uploading) upload(file);
             }}
             className={cn(
-              "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-10 text-center transition-colors",
-              dragging ? "border-primary bg-accent" : "hover:bg-muted/50",
+              "flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-10 text-center transition-colors",
+              uploading
+                ? "cursor-progress opacity-70"
+                : dragging
+                  ? "border-primary bg-accent cursor-pointer"
+                  : "hover:bg-muted/50 cursor-pointer",
             )}
             data-testid="dropzone"
           >
@@ -225,20 +261,28 @@ export function UploadStep({
               accept=".zip,application/zip"
               className="hidden"
               data-testid="zip-input"
-              onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
+              disabled={uploading}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                // Reset so that choosing the same file again triggers a new upload.
+                e.target.value = "";
+                if (file) upload(file);
+              }}
             />
             {uploading ? (
               <Loader2Icon className="text-primary size-8 animate-spin" />
             ) : (
               <UploadCloudIcon className="text-muted-foreground size-8" />
             )}
-            <div className="font-medium">
+            <div className="font-medium" aria-live="polite">
               {uploading
-                ? `Envoi… ${progress} %`
-                : "Glissez le dossier du site (.zip) ici, ou cliquez pour le choisir"}
+                ? progress < 100
+                  ? `Envoi… ${progress} %`
+                  : "Vérification du site…"
+                : "Glissez le .zip ici, ou cliquez pour choisir"}
             </div>
-            <div className="text-muted-foreground text-xs">
-              La page d'accueil (index.html) doit être à la racine du .zip, ou dans un seul dossier
+            <div id="dropzone-help" className="text-muted-foreground text-xs">
+              Le dossier qui contient index.html, compressé en .zip ({MAX_ZIP_MB} Mo maximum)
             </div>
           </div>
         </CardContent>
@@ -256,15 +300,17 @@ export function UploadStep({
                   </Badge>
                 </CardTitle>
                 <CardDescription>
-                  {analysis.pages.length} page(s) · {analysis.fileCount} fichiers ·{" "}
-                  {formatBytes(analysis.sizeBytes)} · reçue le {formatDateTime(current.createdAt)}
+                  {plural(analysis.fileCount, "fichier", "fichiers")} ·{" "}
+                  {formatBytes(analysis.sizeBytes)} ·{" "}
+                  {plural(analysis.pages.length, "page", "pages")} · reçue{" "}
+                  {formatDateTime(current.createdAt)}
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <ul className="flex flex-col gap-1.5 text-sm" data-testid="analysis-issues">
                   {analysis.issues.length === 0 && (
                     <li className="flex items-center gap-2">
-                      <IssueIcon level="ok" /> Aucun problème détecté.
+                      <IssueIcon level="ok" /> Aucun point d'attention.
                     </li>
                   )}
                   {analysis.issues.map((issue, i) => (
@@ -274,12 +320,6 @@ export function UploadStep({
                     </li>
                   ))}
                 </ul>
-                {!analysis.ok && (
-                  <p className="text-destructive mt-3 text-sm">
-                    Corrigez les points en rouge dans le dossier du site, puis déposez-le à nouveau
-                    pour continuer.
-                  </p>
-                )}
                 {unwiredForms > 0 && (
                   <Button
                     variant="outline"
@@ -289,8 +329,8 @@ export function UploadStep({
                     disabled={fixing}
                     data-testid="fix-forms"
                   >
-                    {fixing ? <Loader2Icon className="animate-spin" /> : <WrenchIcon />} Réparer les
-                    formulaires de contact ({unwiredForms})
+                    {fixing ? <Loader2Icon className="animate-spin" /> : <WrenchIcon />} Corriger
+                    les formulaires ({unwiredForms})
                   </Button>
                 )}
                 {analysis.brokenLinks.length > 0 && (
@@ -311,23 +351,23 @@ export function UploadStep({
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <SparklesIcon className="size-4" /> Relecture automatique
+                  <SparklesIcon className="size-4" /> Rapport Claude
                 </CardTitle>
                 <CardDescription>
-                  {!aiReport
-                    ? "Relecture en cours. Vous pouvez continuer sans attendre."
-                    : aiReportRetryable(aiReport.generatedBy)
-                      ? "La relecture n'a pas pu être faite."
-                      : "Conseils sur le référencement, l'accessibilité et les textes du site."}
+                  {aiReport
+                    ? aiReport.generatedBy
+                    : waitingReport
+                      ? "Analyse en cours, vous pouvez continuer sans attendre."
+                      : "Le rapport n'est pas arrivé. Vous pouvez le relancer, ou continuer sans."}
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 {aiReport ? (
                   <>
                     <p className="text-sm">{aiReport.summary}</p>
-                    <FindingList title="Référencement (Google)" items={aiReport.seo} />
+                    <FindingList title="SEO" items={aiReport.seo} />
                     <FindingList title="Accessibilité" items={aiReport.accessibility} />
-                    <FindingList title="Textes" items={aiReport.content} />
+                    <FindingList title="Contenu" items={aiReport.content} />
                     {aiReportRetryable(aiReport.generatedBy) && (
                       <Button
                         variant="outline"
@@ -338,18 +378,29 @@ export function UploadStep({
                         data-testid="retry-ai-report"
                       >
                         {retrying ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}{" "}
-                        Relancer la relecture
+                        Relancer l'analyse
                       </Button>
                     )}
-                    <details className="text-muted-foreground text-sm">
-                      <summary className="cursor-pointer">Détails techniques</summary>
-                      <p className="mt-1 text-xs">Produit par : {aiReport.generatedBy}</p>
-                    </details>
                   </>
-                ) : (
-                  <div className="text-muted-foreground flex items-center gap-2 text-sm">
+                ) : waitingReport ? (
+                  <div
+                    className="text-muted-foreground flex items-center gap-2 text-sm"
+                    role="status"
+                  >
                     <Loader2Icon className="size-4 animate-spin" /> Lecture des pages…
                   </div>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="self-start"
+                    onClick={retryReport}
+                    disabled={retrying}
+                    data-testid="retry-ai-report"
+                  >
+                    {retrying ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}{" "}
+                    Relancer l'analyse
+                  </Button>
                 )}
               </CardContent>
             </Card>
@@ -358,23 +409,32 @@ export function UploadStep({
           <Card className="gap-0 overflow-hidden py-0">
             <div className="flex items-center justify-between border-b px-4 py-2 text-sm">
               <span className="font-medium">Aperçu</span>
-              <a
-                href={current.previewPath}
-                target="_blank"
-                rel="noreferrer"
-                className="text-primary text-xs hover:underline"
-              >
-                Ouvrir dans un onglet
-              </a>
+              {current.previewUrl && (
+                <a
+                  href={current.previewUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-primary text-xs hover:underline"
+                >
+                  Ouvrir dans un onglet
+                </a>
+              )}
             </div>
-            <iframe
-              key={previewKey}
-              src={current.previewPath}
-              title="Aperçu du site"
-              className="h-[560px] w-full bg-white"
-              sandbox="allow-scripts allow-forms"
-              data-testid="preview-frame"
-            />
+            {current.previewUrl ? (
+              <iframe
+                key={previewKey}
+                src={current.previewUrl}
+                title="Aperçu du site"
+                className="h-[560px] w-full bg-white"
+                sandbox="allow-scripts allow-forms allow-popups allow-modals"
+                referrerPolicy="no-referrer"
+                data-testid="preview-frame"
+              />
+            ) : (
+              <div className="text-muted-foreground flex h-[560px] items-center justify-center p-6 text-sm">
+                Rechargez la page pour afficher la prévisualisation.
+              </div>
+            )}
           </Card>
         </div>
       )}
@@ -392,7 +452,7 @@ export function UploadStep({
                   className="mr-2 underline"
                   onClick={() => setCurrent(r)}
                 >
-                  version {r.version}
+                  v{r.version}
                 </button>
               ))}
           </div>

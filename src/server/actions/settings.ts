@@ -4,17 +4,20 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "../db";
 import { env } from "../env";
-import { decryptJson, encryptJson } from "../crypto";
-import { mergeIntegration, type IntegrationUpdate } from "@/lib/integration-fields";
+import { encryptJson } from "../crypto";
 import { getCurrentUser } from "../session";
 import { audit } from "../audit";
-import { getSettings, setSetting, type Settings } from "../settings";
+import { getSettings, isDemoMode, setSetting, type Settings } from "../settings";
 import { INTEGRATIONS, type DnsRecord, type IntegrationName } from "../providers";
 import type { SendingDomainStatus } from "../providers/mail/resend";
 import { resetDemo, seedDemo } from "../demo/seed";
-import { enqueue, QUEUES } from "../jobs/boss";
 import { collectAllMetrics } from "../jobs/maintenance";
 import { createUserWithPassword } from "../users";
+import { PASSWORD_MIN_LENGTH } from "../auth";
+import { normalizeGandiPhone } from "../providers/domain/gandi";
+import { mergeIntegrationFields } from "../integrations";
+import { matchesCurrentMode, OTHER_MODE_ERROR } from "../mode";
+import { isValidFqdn } from "@/lib/slug";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -24,12 +27,10 @@ async function admin(): Promise<{ id: string; email: string } | null> {
 }
 
 export async function toggleDemoAction(on: boolean): Promise<{ error?: string }> {
-  if (!(await admin())) return { error: "Action réservée aux administrateurs." };
+  if (!(await admin())) return { error: "Réservé aux administrateurs" };
+  if (typeof on !== "boolean") return { error: "Valeur invalide" };
   if (env().DEMO_MODE && !on)
-    return {
-      error:
-        "Le mode démo est imposé par la configuration du serveur (DEMO_MODE) et ne peut pas être désactivé ici.",
-    };
+    return { error: "Le mode démo est forcé par la configuration (DEMO_MODE=true)" };
   await setSetting("demoMode", on);
   if (on) await seedDemo();
   revalidatePath("/", "layout");
@@ -38,55 +39,53 @@ export async function toggleDemoAction(on: boolean): Promise<{ error?: string }>
 
 export async function resetDemoAction(): Promise<Result> {
   const user = await admin();
-  if (!user) return { ok: false, error: "Action réservée aux administrateurs." };
+  if (!user) return { ok: false, error: "Réservé aux administrateurs" };
   await resetDemo();
   await audit(user, "demo.reset");
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-const integrationSchema = z.object({
-  set: z.record(z.string(), z.string().max(20_000)),
-  clear: z.array(z.string()).max(20),
-});
+const integrationSchema = z.record(z.string().max(40), z.string().max(20_000));
 
 export async function saveIntegrationAction(
   provider: IntegrationName,
-  update: IntegrationUpdate,
+  fields: Record<string, string>,
 ): Promise<Result> {
   const user = await admin();
-  if (!user) return { ok: false, error: "Action réservée aux administrateurs." };
-  if (!INTEGRATIONS.includes(provider)) return { ok: false, error: "Service inconnu" };
-  const parsed = integrationSchema.safeParse(update);
-  if (!parsed.success) return { ok: false, error: "Certains champs sont invalides." };
-  const row = await prisma.integration.findUnique({ where: { provider } });
-  const saved = row
-    ? decryptJson<Record<string, string>>(row.encrypted, env().APP_ENCRYPTION_KEY)
-    : {};
-  const merged = mergeIntegration(saved, parsed.data);
-  if (Object.keys(merged).length === 0)
-    return { ok: false, error: "Remplissez au moins un champ avant d'enregistrer." };
-  const changed = JSON.stringify(merged) !== JSON.stringify(saved);
-  if (!changed) return { ok: true };
-  const encrypted = encryptJson(merged, env().APP_ENCRYPTION_KEY);
+  if (!user) return { ok: false, error: "Réservé aux administrateurs" };
+  if (!INTEGRATIONS.includes(provider) || provider === "ssh")
+    return { ok: false, error: "Intégration inconnue" };
+  const parsed = integrationSchema.safeParse(fields);
+  if (!parsed.success) return { ok: false, error: "Champs invalides" };
+  const { loadCredentials } = await import("../providers");
+  const saved = (await loadCredentials(provider)) as Record<string, string> | null;
+  const merged = mergeIntegrationFields(provider, saved, parsed.data);
+  if (!merged.ok) return merged;
+  if (Object.keys(merged.values).length === 0)
+    return { ok: false, error: "Renseignez au moins la clé." };
+  const encrypted = encryptJson(merged.values, env().APP_ENCRYPTION_KEY);
   await prisma.integration.upsert({
     where: { provider },
     create: { provider, encrypted },
     update: { encrypted, lastTestAt: null, lastTestOk: null },
   });
-  await audit(user, "integration.save", { target: provider });
+  await audit(user, "integration.save", {
+    target: provider,
+    details: { fields: Object.keys(parsed.data).filter((k) => parsed.data[k].trim() !== "") },
+  });
   revalidatePath("/settings/integrations");
   return { ok: true };
 }
 
-/** Forgets every saved key of a service. */
-export async function disconnectIntegrationAction(provider: IntegrationName): Promise<Result> {
+/** Removes the keys of an integration (explicit, never as a side effect of an empty form). */
+export async function deleteIntegrationAction(provider: IntegrationName): Promise<Result> {
   const user = await admin();
-  if (!user) return { ok: false, error: "Action réservée aux administrateurs." };
+  if (!user) return { ok: false, error: "Réservé aux administrateurs" };
   if (!INTEGRATIONS.includes(provider) || provider === "ssh")
-    return { ok: false, error: "Service inconnu" };
+    return { ok: false, error: "Intégration inconnue" };
   await prisma.integration.deleteMany({ where: { provider } });
-  await audit(user, "integration.disconnect", { target: provider });
+  await audit(user, "integration.delete", { target: provider });
   revalidatePath("/settings/integrations");
   return { ok: true };
 }
@@ -95,18 +94,11 @@ export async function testIntegrationAction(
   provider: IntegrationName,
 ): Promise<Result<{ message: string }>> {
   const user = await admin();
-  if (!user) return { ok: false, error: "Action réservée aux administrateurs." };
+  if (!user) return { ok: false, error: "Réservé aux administrateurs" };
   const settings = await getSettings();
   const row = await prisma.integration.findUnique({ where: { provider } });
-  if (!row) return { ok: false, error: "Enregistrez d'abord les informations de connexion." };
-  if (settings.demoMode) {
-    await prisma.integration.update({
-      where: { provider },
-      data: { lastTestAt: new Date(), lastTestOk: true },
-    });
-    revalidatePath("/settings/integrations");
-    return { ok: true, message: "Mode démo : test simulé, les informations sont enregistrées." };
-  }
+  if (!row) return { ok: false, error: "Aucune clé enregistrée" };
+  // Always a real, read-only call, demo mode or not: a green check must mean the key works.
   let message: string;
   let ok = true;
   try {
@@ -136,7 +128,13 @@ export async function testIntegrationAction(
       const { ScalewayProvider } = await import("../providers/cloud/scaleway");
       const creds = await loadCredentials("scaleway");
       const me = await new ScalewayProvider(creds).whoAmI(settings.defaultZone);
-      message = `Clé valide : ${me.offers} modèle(s) de serveur disponibles en ${settings.defaultZone}. ${me.project ? `Projet : ${me.project}.` : (me.warning ?? "")}`;
+      message = [
+        `Clé valide : ${me.offers} offre(s) disponibles en ${settings.defaultZone}.`,
+        me.project ? `Projet : ${me.project}.` : "",
+        me.warning ?? "",
+      ]
+        .filter(Boolean)
+        .join(" ");
     } else if (provider === "resend") {
       const { loadCredentials } = await import("../providers");
       const { ResendProvider } = await import("../providers/mail/resend");
@@ -147,7 +145,7 @@ export async function testIntegrationAction(
       if (!tech) {
         message = `Clé valide. Le domaine technique ${settings.techDomain} n'est pas déclaré chez Resend : utilisez « Configurer le domaine d'envoi ». Domaines : ${list || "aucun"}.`;
       } else if (tech.status !== "verified") {
-        message = `Clé valide. Le domaine ${tech.name} est ${DOMAIN_STATUS[tech.status]} chez Resend : aucun email ne partira tant qu'il n'est pas vérifié.`;
+        message = `Clé valide. Le domaine ${tech.name} est ${DOMAIN_STATUS[tech.status]} chez Resend : les envois échoueront tant qu'il n'est pas vérifié.`;
       } else {
         message = `Clé valide. Domaine d'envoi ${tech.name} vérifié.`;
       }
@@ -159,11 +157,11 @@ export async function testIntegrationAction(
       message = `Clé valide. Modèle : ${me.displayName} (${me.model})${me.contextWindow ? `, contexte ${Math.round(me.contextWindow / 1000)}k tokens` : ""}.`;
     } else {
       message =
-        "Informations enregistrées. Le test de connexion n'est pas encore disponible pour ce service.";
+        "Clé enregistrée. Le test réel de connexion arrive avec l'intégration correspondante.";
     }
   } catch (err) {
     ok = false;
-    message = err instanceof Error ? err.message : "Le test n'a pas pu aboutir.";
+    message = err instanceof Error ? err.message : "Test impossible";
   }
   await prisma.integration.update({
     where: { provider },
@@ -197,7 +195,7 @@ export type SendingDomainView = {
  */
 export async function setupSendingDomainAction(): Promise<Result<{ domain: SendingDomainView }>> {
   const user = await admin();
-  if (!user) return { ok: false, error: "Action réservée aux administrateurs." };
+  if (!user) return { ok: false, error: "Réservé aux administrateurs" };
   const settings = await getSettings();
   if (settings.demoMode) {
     return {
@@ -240,17 +238,14 @@ export async function setupSendingDomainAction(): Promise<Result<{ domain: Sendi
       },
     };
   } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : "La configuration n'a pas pu aboutir.",
-    };
+    return { ok: false, error: err instanceof Error ? err.message : "Configuration impossible" };
   }
 }
 
 /** Sends a test email to the connected admin through the configured mail provider. */
 export async function sendTestEmailAction(): Promise<Result<{ message: string }>> {
   const user = await admin();
-  if (!user) return { ok: false, error: "Action réservée aux administrateurs." };
+  if (!user) return { ok: false, error: "Réservé aux administrateurs" };
   const settings = await getSettings();
   try {
     const { getProviders } = await import("../providers");
@@ -258,120 +253,123 @@ export async function sendTestEmailAction(): Promise<Result<{ message: string }>
     const providers = await getProviders();
     await providers.mail.send({
       to: user.email,
-      from: providers.demo ? undefined : await senderFor(settings),
       subject: `[${settings.agencyName}] Email de test auscii-deploy`,
       text: `Cet email confirme que l'envoi depuis auscii-deploy fonctionne (expéditeur par défaut : ${defaultSender(settings.agencyName, settings.techDomain)}).`,
     });
     return {
       ok: true,
       message: providers.demo
-        ? `Mode démo : aucun email réellement envoyé (destinataire prévu : ${user.email}).`
+        ? `Mode démo : email simulé vers ${user.email}.`
         : `Email envoyé à ${user.email}.`,
     };
   } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : "L'email n'a pas pu être envoyé.",
-    };
+    return { ok: false, error: err instanceof Error ? err.message : "Envoi impossible" };
   }
 }
 
-async function senderFor(settings: Settings): Promise<string> {
-  const { loadCredentials } = await import("../providers");
-  const { defaultSender } = await import("../providers/mail/resend");
-  const creds = await loadCredentials("resend");
-  return creds?.from?.trim() || defaultSender(settings.agencyName, settings.techDomain);
-}
-
-const TOO_LONG = "trop long";
-const PCT = "nombre entre 50 et 99 attendu";
-const NUMBER = { error: "nombre attendu" };
+const domainField = (label: string) =>
+  z
+    .string()
+    .trim()
+    .toLowerCase()
+    .refine((v) => isValidFqdn(v), `${label} : nom de domaine invalide (exemple : auscii.site)`);
 
 const agencySchema = z.object({
-  agencyName: z.string().min(1, "obligatoire").max(80, TOO_LONG),
-  techDomain: z
-    .string()
-    .min(3, "trop court")
-    .max(120, TOO_LONG)
-    .regex(/^[a-z0-9.-]+$/, "lettres minuscules, chiffres, points et tirets uniquement"),
+  agencyName: z.string().trim().min(1, "Nom de l'agence requis").max(80),
+  techDomain: domainField("Domaine technique"),
+  previewDomain: domainField("Domaine des préproductions").or(z.literal("")),
   previewSubdomain: z
     .string()
-    .min(1, "obligatoire")
-    .max(30, TOO_LONG)
-    .regex(/^[a-z0-9-]+$/, "lettres minuscules, chiffres et tirets uniquement"),
-  defaultOffer: z.string().min(1, "obligatoire").max(30, TOO_LONG),
-  defaultZone: z.string().min(1, "obligatoire").max(30, TOO_LONG),
-  alertEmail: z.string().email("adresse email invalide").or(z.literal("")),
-  gandiOrganizationId: z.string().max(120, TOO_LONG),
-  gandiEmail: z.string().email("adresse email invalide").or(z.literal("")),
-  gandiOrgName: z.string().max(120, TOO_LONG),
-  gandiGivenName: z.string().max(80, TOO_LONG),
-  gandiFamilyName: z.string().max(80, TOO_LONG),
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/, "Sous-domaine des préproductions invalide"),
+  defaultOffer: z.string().trim().min(1, "Offre par défaut requise").max(30),
+  defaultZone: z.string().trim().min(1, "Zone par défaut requise").max(30),
+  alertEmail: z.string().trim().email("Adresse des alertes invalide").or(z.literal("")),
+  gandiOrganizationId: z.string().max(120),
+  gandiEmail: z.string().trim().email("Email du contact Gandi invalide").or(z.literal("")),
+  gandiOrgName: z.string().max(120),
+  gandiGivenName: z.string().max(80),
+  gandiFamilyName: z.string().max(80),
   gandiPhone: z
     .string()
-    .regex(/^(\+\d{1,3}\.?\d{6,14})?$/, "format international attendu, ex. +33.612345678"),
-  gandiStreet: z.string().max(200, TOO_LONG),
-  gandiZip: z.string().max(20, TOO_LONG),
-  gandiCity: z.string().max(80, TOO_LONG),
-  gandiCountry: z.string().regex(/^[A-Za-z]{2}$/, "code à 2 lettres attendu, ex. FR"),
-  diskUsedPctMax: z.coerce.number(NUMBER).min(50, PCT).max(99, PCT),
-  ramUsedPctMax: z.coerce.number(NUMBER).min(50, PCT).max(99, PCT),
-  loadPerVcpuMax: z.coerce
-    .number(NUMBER)
-    .min(0.2, "nombre entre 0,2 et 4 attendu")
-    .max(4, "nombre entre 0,2 et 4 attendu"),
-  sitesHardCap: z.coerce
-    .number(NUMBER)
-    .int("nombre entier attendu")
-    .min(1, "nombre entre 1 et 1000 attendu")
-    .max(1000, "nombre entre 1 et 1000 attendu"),
-  warnPct: z.coerce
-    .number(NUMBER)
-    .min(30, "nombre entre 30 et 99 attendu")
-    .max(99, "nombre entre 30 et 99 attendu"),
+    .trim()
+    .transform((v) => (v === "" ? "" : (normalizeGandiPhone(v) ?? `invalide:${v}`)))
+    .refine(
+      (v) => !v.startsWith("invalide:"),
+      "Téléphone illisible : indiquez-le au format international, ex. +33.612345678",
+    ),
+  gandiStreet: z.string().max(200),
+  gandiZip: z.string().max(20),
+  gandiCity: z.string().max(80),
+  gandiCountry: z.string().regex(/^[A-Za-z]{2}$/, "Pays sur 2 lettres (FR)"),
+  gandiSiren: z
+    .string()
+    .transform((v) => v.replace(/\s/g, ""))
+    .refine((v) => v === "" || /^\d{9}$/.test(v), "SIREN : 9 chiffres"),
+  diskUsedPctMax: percent("Disque max", 50, 99),
+  ramUsedPctMax: percent("Mémoire max", 50, 99),
+  loadPerVcpuMax: z.preprocess(
+    emptyToUndefined,
+    z.coerce
+      .number({ error: "Charge CPU max : nombre requis" })
+      .min(0.2, "Charge CPU max : 0,2 minimum")
+      .max(4, "Charge CPU max : 4 maximum"),
+  ),
+  sitesHardCap: z.preprocess(
+    emptyToUndefined,
+    z.coerce
+      .number({ error: "Plafond de sites : nombre requis" })
+      .int("Plafond de sites : nombre entier")
+      .min(1, "Plafond de sites : 1 minimum")
+      .max(1000, "Plafond de sites : 1000 maximum"),
+  ),
+  warnPct: percent("Seuil d'avertissement", 30, 99),
 });
 
-/** Field names as labelled in the agency form, for validation messages. */
-const AGENCY_LABELS: Record<string, string> = {
-  agencyName: "Nom de l'agence",
-  techDomain: "Domaine technique",
-  previewSubdomain: "Sous-domaine des aperçus privés",
-  defaultOffer: "Offre Scaleway par défaut",
-  defaultZone: "Zone Scaleway",
-  alertEmail: "Email des alertes",
-  gandiOrganizationId: "Organisation Gandi",
-  gandiEmail: "Email de contact Gandi",
-  gandiOrgName: "Raison sociale",
-  gandiGivenName: "Prénom du contact",
-  gandiFamilyName: "Nom du contact",
-  gandiPhone: "Téléphone",
-  gandiStreet: "Adresse",
-  gandiZip: "Code postal",
-  gandiCity: "Ville",
-  gandiCountry: "Pays",
-  diskUsedPctMax: "Espace disque max",
-  ramUsedPctMax: "Mémoire max",
-  loadPerVcpuMax: "Occupation max par processeur",
-  sitesHardCap: "Nombre max de sites par serveur",
-  warnPct: "Seuil d'alerte",
-};
+function emptyToUndefined(v: unknown) {
+  return typeof v === "string" && v.trim() === "" ? undefined : v;
+}
+
+function percent(label: string, min: number, max: number) {
+  return z.preprocess(
+    emptyToUndefined,
+    z.coerce
+      .number({ error: `${label} : nombre requis` })
+      .min(min, `${label} : ${min} % minimum`)
+      .max(max, `${label} : ${max} % maximum`),
+  );
+}
 
 export async function saveAgencyAction(input: Record<string, string>): Promise<Result> {
   const user = await admin();
-  if (!user) return { ok: false, error: "Action réservée aux administrateurs." };
+  if (!user) return { ok: false, error: "Réservé aux administrateurs" };
+  if (typeof input !== "object" || input === null)
+    return { ok: false, error: "Formulaire invalide" };
   const parsed = agencySchema.safeParse(input);
   if (!parsed.success)
-    return {
-      ok: false,
-      error: parsed.error.issues
-        .map((i) => `${AGENCY_LABELS[String(i.path[0])] ?? i.path.join(".")} : ${i.message}`)
-        .join(" ; "),
-    };
+    return { ok: false, error: parsed.error.issues.map((i) => i.message).join(" · ") };
   const d = parsed.data;
   const current = await getSettings();
+  const previewChanged =
+    d.techDomain !== current.techDomain ||
+    d.previewSubdomain !== current.previewSubdomain ||
+    (d.previewDomain || "") !== (current.previewDomain || "");
+  if (previewChanged) {
+    // Existing preproduction links, DNS records and certificates follow the old names.
+    const deployed = await prisma.site.count({
+      where: { stagingReleaseId: { not: null }, isDemo: false },
+    });
+    if (deployed > 0 && input.confirmPreviewChange !== "yes")
+      return {
+        ok: false,
+        error: `${deployed} site(s) ont déjà une préproduction : changer ces domaines casse leurs liens. Cochez la confirmation pour continuer, puis redéployez leurs préproductions.`,
+      };
+  }
   await setSetting("agencyName", d.agencyName);
   await setSetting("alertEmail", d.alertEmail);
   await setSetting("techDomain", d.techDomain);
+  await setSetting("previewDomain", d.previewDomain);
   await setSetting("previewSubdomain", d.previewSubdomain);
   await setSetting("defaultOffer", d.defaultOffer);
   await setSetting("defaultZone", d.defaultZone);
@@ -386,6 +384,7 @@ export async function saveAgencyAction(input: Record<string, string>): Promise<R
     zip: d.gandiZip,
     city: d.gandiCity,
     country: d.gandiCountry.toUpperCase(),
+    siren: d.gandiSiren,
   });
   const capacity: Settings["capacity"] = {
     ...current.capacity,
@@ -406,22 +405,38 @@ export async function orderServerAction(
   monthlyPrice: number | null,
 ): Promise<Result> {
   const user = await admin();
-  if (!user) return { ok: false, error: "Seul un administrateur peut commander un serveur." };
-  await audit(user, "server.order", {
-    target: offerId,
-    amount: monthlyPrice ?? undefined,
-    currency: "EUR",
-    details: { source: "settings" },
-  });
-  await enqueue(QUEUES.serverOrder, { offerId });
+  if (!user) return { ok: false, error: "Seul un administrateur peut commander un serveur" };
+  if (typeof offerId !== "string" || typeof monthlyPrice !== "number")
+    return { ok: false, error: "Prix de l'offre inconnu : rechargez la page." };
+  try {
+    const { requestStandaloneOrder } = await import("../jobs/maintenance");
+    const server = await requestStandaloneOrder({
+      offerId,
+      maxMonthlyPrice: monthlyPrice,
+      userId: user.id,
+    });
+    await audit(user, "server.order", {
+      target: server.name,
+      amount: server.monthlyPrice ?? undefined,
+      currency: "EUR",
+      details: { source: "settings", offer: offerId },
+    });
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Commande impossible" };
+  }
   revalidatePath("/servers");
   return { ok: true };
 }
 
+let lastManualRefresh = 0;
+
 export async function refreshMetricsAction(): Promise<Result<{ count: number }>> {
-  if (!(await getCurrentUser()))
-    return { ok: false, error: "Votre session a expiré. Reconnectez-vous." };
-  const count = await collectAllMetrics();
+  if (!(await getCurrentUser())) return { ok: false, error: "Non authentifié" };
+  // Each refresh opens an SSH connection to every server: at most once every 30 s.
+  if (Date.now() - lastManualRefresh < 30_000)
+    return { ok: false, error: "Relevé déjà demandé il y a quelques secondes." };
+  lastManualRefresh = Date.now();
+  const count = await collectAllMetrics(await isDemoMode());
   revalidatePath("/servers");
   revalidatePath("/");
   return { ok: true, count };
@@ -429,19 +444,19 @@ export async function refreshMetricsAction(): Promise<Result<{ count: number }>>
 
 export async function deleteServerAction(serverId: string, confirmName: string): Promise<Result> {
   const user = await admin();
-  if (!user) return { ok: false, error: "Action réservée aux administrateurs." };
+  if (!user) return { ok: false, error: "Réservé aux administrateurs" };
+  if (typeof serverId !== "string" || typeof confirmName !== "string")
+    return { ok: false, error: "Serveur introuvable" };
   const server = await prisma.server.findUnique({ where: { id: serverId } });
-  if (!server) return { ok: false, error: "Serveur introuvable." };
+  if (!server) return { ok: false, error: "Serveur introuvable" };
+  if (!(await matchesCurrentMode(server))) return { ok: false, error: OTHER_MODE_ERROR };
   if (confirmName.trim() !== server.name)
-    return { ok: false, error: "Le nom saisi ne correspond pas au nom du serveur." };
+    return { ok: false, error: "Le nom saisi ne correspond pas" };
   const { requestServerDeletion } = await import("../jobs/steps/delete-server");
   try {
     await requestServerDeletion(serverId);
   } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : "La suppression n'a pas pu aboutir.",
-    };
+    return { ok: false, error: err instanceof Error ? err.message : "Suppression impossible" };
   }
   await audit(user, "server.delete", {
     target: server.name,
@@ -454,27 +469,26 @@ export async function deleteServerAction(serverId: string, confirmName: string):
   return { ok: true };
 }
 
+const PASSWORD_MIN = PASSWORD_MIN_LENGTH;
+
 const userSchema = z.object({
-  name: z.string().min(1).max(80),
-  email: z.string().email(),
-  password: z.string().min(8).max(128),
-  role: z.enum(["admin", "manager"]),
+  name: z.string().trim().min(1, "Nom requis").max(80),
+  email: z.string().trim().toLowerCase().email("Email invalide"),
+  password: z
+    .string()
+    .min(PASSWORD_MIN, `Mot de passe : ${PASSWORD_MIN} caractères minimum`)
+    .max(128, "Mot de passe trop long"),
+  role: z.enum(["admin", "manager"], { error: "Rôle invalide" }),
 });
 
 export async function createUserAction(input: Record<string, string>): Promise<Result> {
   const user = await admin();
-  if (!user) return { ok: false, error: "Action réservée aux administrateurs." };
+  if (!user) return { ok: false, error: "Réservé aux administrateurs" };
   const parsed = userSchema.safeParse(input);
   if (!parsed.success)
-    return {
-      ok: false,
-      error:
-        "Vérifiez les champs : nom obligatoire, email valide et mot de passe de 8 caractères minimum.",
-    };
-  const exists = await prisma.user.findUnique({
-    where: { email: parsed.data.email.toLowerCase() },
-  });
-  if (exists) return { ok: false, error: "Un compte existe déjà avec cet email." };
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Vérifiez les champs" };
+  const exists = await prisma.user.findUnique({ where: { email: parsed.data.email } });
+  if (exists) return { ok: false, error: "Un compte existe déjà avec cet email" };
   await createUserWithPassword(parsed.data);
   await audit(user, "user.create", { target: parsed.data.email });
   revalidatePath("/settings/users");
@@ -486,9 +500,13 @@ export async function setUserRoleAction(
   role: "admin" | "manager",
 ): Promise<Result> {
   const user = await admin();
-  if (!user) return { ok: false, error: "Action réservée aux administrateurs." };
+  if (!user) return { ok: false, error: "Réservé aux administrateurs" };
+  if (typeof userId !== "string" || (role !== "admin" && role !== "manager"))
+    return { ok: false, error: "Rôle invalide" };
   if (userId === user.id)
-    return { ok: false, error: "Vous ne pouvez pas modifier votre propre rôle." };
+    return { ok: false, error: "Vous ne pouvez pas modifier votre propre rôle" };
+  const target = await prisma.user.findUnique({ where: { id: userId } });
+  if (!target) return { ok: false, error: "Compte introuvable" };
   await prisma.user.update({ where: { id: userId }, data: { role } });
   await audit(user, "user.setRole", { target: userId, details: { role } });
   revalidatePath("/settings/users");
@@ -497,12 +515,42 @@ export async function setUserRoleAction(
 
 export async function deleteUserAction(userId: string): Promise<Result> {
   const user = await admin();
-  if (!user) return { ok: false, error: "Action réservée aux administrateurs." };
+  if (!user) return { ok: false, error: "Réservé aux administrateurs" };
+  if (typeof userId !== "string") return { ok: false, error: "Compte introuvable" };
   if (userId === user.id)
-    return { ok: false, error: "Vous ne pouvez pas supprimer votre propre compte." };
+    return { ok: false, error: "Vous ne pouvez pas supprimer votre propre compte" };
+  const target = await prisma.user.findUnique({ where: { id: userId } });
+  if (!target) return { ok: false, error: "Compte introuvable" };
   await prisma.user.delete({ where: { id: userId } });
   await audit(user, "user.delete", { target: userId });
   revalidatePath("/settings/users");
+  return { ok: true };
+}
+
+/** Admin: sets a new password for another account and closes its sessions. */
+export async function resetUserPasswordAction(userId: string, password: string): Promise<Result> {
+  const user = await admin();
+  if (!user) return { ok: false, error: "Réservé aux administrateurs" };
+  if (typeof userId !== "string" || typeof password !== "string")
+    return { ok: false, error: "Compte introuvable" };
+  if (userId === user.id)
+    return { ok: false, error: "Changez votre propre mot de passe depuis « Mon compte »." };
+  if (password.length < PASSWORD_MIN || password.length > 128)
+    return { ok: false, error: `Mot de passe : ${PASSWORD_MIN} caractères minimum` };
+  const account = await prisma.account.findFirst({
+    where: { userId, providerId: "credential" },
+    include: { user: { select: { email: true } } },
+  });
+  if (!account) return { ok: false, error: "Compte introuvable" };
+  const { hashPassword } = await import("better-auth/crypto");
+  await prisma.$transaction([
+    prisma.account.update({
+      where: { id: account.id },
+      data: { password: await hashPassword(password) },
+    }),
+    prisma.session.deleteMany({ where: { userId } }),
+  ]);
+  await audit(user, "user.resetPassword", { target: account.user.email });
   return { ok: true };
 }
 
@@ -511,54 +559,30 @@ export async function deleteUserAction(userId: string): Promise<Result> {
 const existingServerSchema = z.object({
   name: z
     .string()
-    .min(2, "Nom : 2 caractères minimum.")
-    .max(40, "Nom : 40 caractères maximum.")
-    .regex(/^[a-z0-9][a-z0-9-]*$/, "Nom : lettres minuscules, chiffres et tirets uniquement."),
-  ip: z.string().regex(/^(\d{1,3}\.){3}\d{1,3}$|^[0-9a-f:]+$/i, "Adresse IP invalide."),
-  sshPort: z.coerce
-    .number({ error: "Port de connexion invalide (1 à 65535)." })
-    .int("Port de connexion invalide (1 à 65535).")
-    .min(1, "Port de connexion invalide (1 à 65535).")
-    .max(65535, "Port de connexion invalide (1 à 65535).")
-    .default(22),
-  sshUser: z
-    .string()
-    .min(1, "Utilisateur de connexion obligatoire.")
-    .max(32, "Utilisateur de connexion : 32 caractères maximum.")
-    .default("deploy"),
-  vcpus: z.coerce
-    .number({ error: "Nombre de processeurs invalide (1 à 64)." })
-    .int("Nombre de processeurs invalide (1 à 64).")
-    .min(1, "Nombre de processeurs invalide (1 à 64).")
-    .max(64, "Nombre de processeurs invalide (1 à 64).")
-    .default(2),
-  offer: z
-    .string()
-    .min(1, "Offre obligatoire.")
-    .max(40, "Offre : 40 caractères maximum.")
-    .default("manuel"),
+    .min(2)
+    .max(40)
+    .regex(/^[a-z0-9][a-z0-9-]*$/, "Nom : lettres minuscules, chiffres et tirets"),
+  ip: z.string().regex(/^(\d{1,3}\.){3}\d{1,3}$|^[0-9a-f:]+$/i, "Adresse IP invalide"),
+  sshPort: z.coerce.number().int().min(1).max(65535).default(22),
+  sshUser: z.string().min(1).max(32).default("deploy"),
+  vcpus: z.coerce.number().int().min(1).max(64).default(2),
+  offer: z.string().min(1).max(40).default("manuel"),
 });
 
 export async function addExistingServerAction(
   input: Record<string, string>,
 ): Promise<Result<{ serverId: string }>> {
   const user = await admin();
-  if (!user) return { ok: false, error: "Action réservée aux administrateurs." };
+  if (!user) return { ok: false, error: "Réservé aux administrateurs" };
   const parsed = existingServerSchema.safeParse(input);
   if (!parsed.success)
-    return {
-      ok: false,
-      error: parsed.error.issues[0]?.message ?? "Certains champs sont invalides.",
-    };
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Champs invalides" };
   const settings = await getSettings();
   if (!settings.demoMode && !settings.sshPublicKey) {
-    return {
-      ok: false,
-      error: "Créez d'abord la clé d'accès aux serveurs (Paramètres > Services connectés).",
-    };
+    return { ok: false, error: "Générez d'abord la clé SSH du pilote (Intégrations > SSH)." };
   }
   const exists = await prisma.server.findUnique({ where: { name: parsed.data.name } });
-  if (exists) return { ok: false, error: "Un serveur porte déjà ce nom." };
+  if (exists) return { ok: false, error: "Un serveur porte déjà ce nom" };
   const { registerExistingServer } = await import("../jobs/steps/register-server");
   const server = await registerExistingServer({ ...parsed.data, zone: settings.defaultZone });
   await audit(user, "server.register", { target: server.name, details: { ip: parsed.data.ip } });
@@ -568,9 +592,12 @@ export async function addExistingServerAction(
 
 export async function retestServerAction(serverId: string, forgetHostKey = false): Promise<Result> {
   const user = await admin();
-  if (!user) return { ok: false, error: "Action réservée aux administrateurs." };
-  const server = await prisma.server.findUnique({ where: { id: serverId } });
-  if (!server) return { ok: false, error: "Serveur introuvable." };
+  if (!user) return { ok: false, error: "Réservé aux administrateurs" };
+  const server = await prisma.server.findUnique({ where: { id: String(serverId) } });
+  if (!server) return { ok: false, error: "Serveur introuvable" };
+  if (!(await matchesCurrentMode(server))) return { ok: false, error: OTHER_MODE_ERROR };
+  if (server.status === "retired" || server.status === "retiring" || server.status === "ordering")
+    return { ok: false, error: "Ce serveur ne peut pas être revérifié dans son état actuel." };
   const { retestServer } = await import("../jobs/steps/register-server");
   await retestServer(serverId, forgetHostKey);
   await audit(user, "server.retest", { target: server.name, details: { forgetHostKey } });
@@ -582,7 +609,7 @@ export async function generateSshKeysAction(): Promise<
   Result<{ publicKey: string; fingerprint: string }>
 > {
   const user = await admin();
-  if (!user) return { ok: false, error: "Action réservée aux administrateurs." };
+  if (!user) return { ok: false, error: "Réservé aux administrateurs" };
   const { generateSshKeyPair } = await import("../deploy/ssh-keys");
   const pair = generateSshKeyPair(`auscii-deploy ${new Date().toISOString().slice(0, 10)}`);
   const encrypted = encryptJson(
@@ -605,19 +632,15 @@ export async function importSshKeyAction(
   privateKey: string,
 ): Promise<Result<{ publicKey: string; fingerprint: string }>> {
   const user = await admin();
-  if (!user) return { ok: false, error: "Action réservée aux administrateurs." };
+  if (!user) return { ok: false, error: "Réservé aux administrateurs" };
+  if (typeof privateKey !== "string" || privateKey.length > 20_000)
+    return { ok: false, error: "Clé illisible" };
   const { inspectPrivateKey } = await import("../deploy/ssh-keys");
   let info: { publicKey: string; fingerprint: string };
   try {
     info = inspectPrivateKey(privateKey.trim() + "\n");
   } catch (err) {
-    return {
-      ok: false,
-      error:
-        err instanceof Error
-          ? err.message
-          : "Clé illisible : collez la clé privée complète, au format OpenSSH.",
-    };
+    return { ok: false, error: err instanceof Error ? err.message : "Clé illisible" };
   }
   const encrypted = encryptJson(
     { privateKey: privateKey.trim() + "\n", publicKey: info.publicKey },
@@ -633,17 +656,4 @@ export async function importSshKeyAction(
   revalidatePath("/settings/integrations");
   revalidatePath("/servers");
   return { ok: true, ...info };
-}
-
-/** Script to run as root on a fresh Debian 12 server before adding it to the tool. */
-export async function bootstrapScriptAction(): Promise<Result<{ script: string; ready: boolean }>> {
-  if (!(await getCurrentUser()))
-    return { ok: false, error: "Votre session a expiré. Reconnectez-vous." };
-  const settings = await getSettings();
-  const { bootstrapScript } = await import("../deploy/bootstrap");
-  const script = bootstrapScript({
-    sshPublicKey: settings.sshPublicKey || "ssh-ed25519 CLE-PUBLIQUE-A-GENERER auscii-deploy",
-    acmeEmail: settings.gandiContact.email || `admin@${settings.techDomain}`,
-  });
-  return { ok: true, script, ready: Boolean(settings.sshPublicKey) };
 }

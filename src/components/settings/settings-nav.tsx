@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2Icon, PlugIcon, UsersIcon } from "lucide-react";
+import { Building2Icon, HistoryIcon, PlugIcon, UserIcon, UsersIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
@@ -11,27 +11,43 @@ const ITEMS = [
     label: "Agence",
     hint: "Coordonnées, domaines, mode démo",
     icon: Building2Icon,
+    admin: true,
   },
   {
     href: "/settings/users",
     label: "Utilisateurs",
     hint: "Qui a accès à l'outil",
     icon: UsersIcon,
+    admin: true,
   },
   {
     href: "/settings/integrations",
     label: "Services connectés",
     hint: "Gandi, Scaleway, GitHub…",
     icon: PlugIcon,
+    admin: true,
+  },
+  {
+    href: "/settings/audit",
+    label: "Journal des actions",
+    hint: "Qui a fait quoi, et quand",
+    icon: HistoryIcon,
+    admin: true,
+  },
+  {
+    href: "/settings/account",
+    label: "Mon compte",
+    hint: "Mot de passe",
+    icon: UserIcon,
   },
 ];
 
-/** Sub-navigation of the Paramètres section (admins only). */
-export function SettingsNav() {
+/** Sub-navigation of the Paramètres section. */
+export function SettingsNav({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Paramètres" className="flex gap-2 overflow-x-auto md:flex-col md:gap-1">
-      {ITEMS.map((item) => {
+      {ITEMS.filter((i) => !i.admin || isAdmin).map((item) => {
         const active = pathname.startsWith(item.href);
         return (
           <Link

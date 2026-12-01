@@ -45,10 +45,12 @@ type DemoSite = {
 const SERIF = 'Georgia, "Times New Roman", serif';
 const SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
+// Demo slugs carry a "demo-" prefix: slugs are unique across modes, a real client
+// called "Garage Roux" must get "garage-roux", not "garage-roux-2".
 const DEMO_SITES: DemoSite[] = [
   {
     clientName: "Boulangerie Dupont",
-    slug: "boulangerie-dupont",
+    slug: "demo-boulangerie-dupont",
     domain: "boulangerie-dupont.fr",
     tagline: "Pain au levain, viennoiseries maison, depuis 1987.",
     intro: "Chaque matin dès 6 h, nos fournées sortent du four à bois, rue de la République.",
@@ -77,7 +79,7 @@ const DEMO_SITES: DemoSite[] = [
   },
   {
     clientName: "Cabinet Martin Avocats",
-    slug: "cabinet-martin",
+    slug: "demo-cabinet-martin",
     domain: "cabinet-martin-avocats.fr",
     tagline: "Droit des affaires et droit du travail à Toulouse.",
     intro: "Une équipe de quatre avocats au service des entreprises et de leurs dirigeants.",
@@ -106,7 +108,7 @@ const DEMO_SITES: DemoSite[] = [
   },
   {
     clientName: "Studio Lumen Photo",
-    slug: "studio-lumen",
+    slug: "demo-studio-lumen",
     domain: "studio-lumen.com",
     tagline: "Portraits, mariages et reportages d'entreprise.",
     intro: "Une lumière naturelle, des images sincères, en studio ou sur le lieu de votre choix.",
@@ -135,7 +137,7 @@ const DEMO_SITES: DemoSite[] = [
   },
   {
     clientName: "Garage Roux",
-    slug: "garage-roux",
+    slug: "demo-garage-roux",
     domain: "garage-roux.fr",
     tagline: "Entretien et réparation toutes marques.",
     intro: "Votre garage de confiance depuis trois générations, devis gratuit sous 24 heures.",
@@ -206,7 +208,7 @@ function siteFiles(site: DemoSite): Record<string, string> {
       "Contact",
       `<section class="wrap page"><h1>Contact</h1><p>Écrivez-nous, nous vous répondons rapidement.</p>
 <form action="${FORMS_ENDPOINT}" method="post" class="form">
-<input type="text" name="website" tabindex="-1" autocomplete="off" style="display:none">
+<input type="text" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none">
 <label>Nom <input name="nom" required></label>
 <label>Email <input type="email" name="email" required></label>
 <label>Message <textarea name="message" rows="5" required></textarea></label>
@@ -587,7 +589,7 @@ async function seedDemoLocked(): Promise<void> {
           },
         });
       }
-      if (demo.slug === "studio-lumen") {
+      if (demo.slug === "demo-studio-lumen") {
         // One message whose email was never sent, to show the "non transmis" state.
         await prisma.formSubmission.create({
           data: {

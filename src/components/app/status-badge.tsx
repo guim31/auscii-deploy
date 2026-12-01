@@ -40,7 +40,7 @@ export function DeployStatusBadge({ status }: { status: DeployStatus }) {
 }
 
 export const DEPLOY_KIND_LABEL = {
-  provision: "Préparation",
+  provision: "Préparation de l'hébergement",
   deploy: "Aperçu privé",
   promote: "Mise en ligne",
   rollback: "Retour à la version précédente",

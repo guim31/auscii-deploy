@@ -35,6 +35,7 @@ export function SiteThumbnail({
           tabIndex={-1}
           aria-hidden
           sandbox="allow-scripts"
+          referrerPolicy="no-referrer"
           scrolling="no"
           className={cn(
             "pointer-events-none absolute top-0 left-0 origin-top-left border-0 bg-white",

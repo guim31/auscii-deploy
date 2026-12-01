@@ -24,7 +24,7 @@ const NAV = [
   { href: "/", label: "Sites", icon: GlobeIcon },
   { href: "/servers", label: "Serveurs", icon: ServerIcon },
   { href: "/finances", label: "Finances", icon: WalletIcon },
-  { href: "/settings", label: "Paramètres", icon: SettingsIcon, admin: true },
+  { href: "/settings", label: "Paramètres", icon: SettingsIcon },
 ];
 
 function isActive(href: string, pathname: string): boolean {
@@ -74,32 +74,34 @@ export function AppShell({
         </div>
       )}
       <header className="bg-card/95 sticky top-0 z-40 border-b backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-4">
-          <Link href="/" aria-label="Accueil">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 lg:gap-8">
+          <Link href="/" aria-label="Accueil" className="shrink-0">
             <Brand />
           </Link>
           <nav className="flex h-full items-stretch gap-1" aria-label="Navigation principale">
-            {NAV.filter((n) => !n.admin || user.role === "admin").map((item) => {
+            {NAV.map((item) => {
               const active = isActive(item.href, pathname);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
+                  aria-label={item.label}
+                  title={item.label}
                   className={cn(
-                    "flex items-center gap-2 border-b-2 px-3 text-sm font-medium transition-colors",
+                    "flex items-center gap-2 border-b-2 px-2.5 text-sm font-medium whitespace-nowrap transition-colors",
                     active
                       ? "border-brand text-foreground"
                       : "text-muted-foreground hover:text-foreground border-transparent",
                   )}
                 >
                   <item.icon className={cn("size-4", active && "text-brand-strong")} />
-                  {item.label}
+                  <span className="hidden md:inline">{item.label}</span>
                 </Link>
               );
             })}
           </nav>
-          <div className="ml-auto flex items-center gap-4">
+          <div className="ml-auto flex shrink-0 items-center gap-3">
             {user.role === "admin" && (
               <label
                 className="text-muted-foreground flex cursor-pointer items-center gap-2 text-sm"
@@ -118,7 +120,7 @@ export function AppShell({
                 Démo
               </label>
             )}
-            <span className="text-muted-foreground hidden text-sm sm:inline">{user.name}</span>
+            <span className="text-muted-foreground hidden text-sm xl:inline">{user.name}</span>
             <Button variant="ghost" size="icon" onClick={logout} title="Se déconnecter">
               <LogOutIcon />
             </Button>

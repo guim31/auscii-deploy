@@ -35,6 +35,7 @@ export type ServerRow = {
   id: string;
   name: string;
   status: string;
+  lastError: string | null;
   provider: string;
   ip: string | null;
   offer: string;
@@ -56,6 +57,7 @@ const STATUS: Record<
   error: { label: "Problème", variant: "destructive" },
   retiring: { label: "Suppression", variant: "warning" },
   retired: { label: "Retiré", variant: "outline" },
+  unreachable: { label: "Ne répond plus", variant: "destructive" },
 };
 
 /** Overall fill level of a server, in plain words. */
@@ -194,7 +196,7 @@ export function ServersTable({
         {servers.map((s) => {
           const m = s.metrics;
           return (
-            <Card key={s.id} className="gap-3 py-4">
+            <Card key={s.id} className="gap-3 py-4" data-testid={`server-card-${s.name}`}>
               <CardContent className="flex flex-col gap-3 px-4">
                 <div className="flex items-center gap-2">
                   <ServerIcon className="text-muted-foreground size-4" />
@@ -250,12 +252,9 @@ export function ServersTable({
                 </details>
                 <div className="text-muted-foreground flex items-center justify-between text-xs">
                   <span>
-                    {s.status === "error" &&
-                      (m as unknown as { lastError?: string } | null)?.lastError && (
-                        <span className="text-destructive">
-                          {(m as unknown as { lastError?: string }).lastError}
-                        </span>
-                      )}
+                    {(s.status === "error" || s.status === "unreachable") && s.lastError && (
+                      <span className="text-destructive">{s.lastError}</span>
+                    )}
                   </span>
                   {isAdmin && (s.status === "error" || s.status === "bootstrapping") && (
                     <span className="mr-3 flex gap-2">
@@ -281,8 +280,7 @@ export function ServersTable({
                     </span>
                   )}
                   {isAdmin &&
-                    s.status !== "retired" &&
-                    s.status !== "retiring" &&
+                    (s.status === "ready" || s.status === "error" || s.status === "unreachable") &&
                     s.sitesCount === 0 && (
                       <DeleteServerDialog
                         server={{

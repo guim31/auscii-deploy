@@ -127,7 +127,8 @@ export function SiteCard({ site }: { site: SiteCardData }) {
               src={site.previewSrc}
               title={`Aperçu de ${site.clientName}`}
               className="size-full flex-1 rounded-b-xl bg-white"
-              sandbox="allow-scripts allow-forms"
+              sandbox="allow-scripts allow-forms allow-popups allow-modals"
+              referrerPolicy="no-referrer"
             />
           )}
         </DialogContent>

@@ -31,11 +31,11 @@ export type DeploymentView = { id: string; state: ConsoleState; logs: ConsoleLog
 export function LaunchStep({
   siteId,
   releaseId,
-  releasePreviewPath,
   version,
   domain,
   previewUrl,
   previewSecretUrl,
+  localPreviewUrl,
   demo,
   stagingDone,
   liveDone,
@@ -44,11 +44,12 @@ export function LaunchStep({
 }: {
   siteId: string;
   releaseId: string;
-  releasePreviewPath: string;
   version: number;
   domain: string;
   previewUrl: string;
   previewSecretUrl: string;
+  /** Signed URL of the release preview served by the pilot (demo sites have no real server). */
+  localPreviewUrl: string;
   demo: boolean;
   stagingDone: boolean;
   liveDone: boolean;
@@ -62,11 +63,17 @@ export function LaunchStep({
   const [liveOk, setLiveOk] = useState(liveDone);
   const [confirm, setConfirm] = useState(false);
   const [pending, startTransition] = useTransition();
+  const active = (d: DeploymentView | null) =>
+    d?.state.status === "queued" || d?.state.status === "running";
+  // A started deployment keeps its buttons disabled until its console reports the end.
+  const [stagingBusy, setStagingBusy] = useState(active(staging));
+  const [promoteBusy, setPromoteBusy] = useState(active(promote));
 
   function deployStaging() {
     startTransition(async () => {
       const res = await startStagingAction(siteId, releaseId);
       if (!res.ok) return void toast.error(res.error);
+      setStagingBusy(true);
       setStagingOk(false);
       setStagingDeployment({
         id: res.deploymentId,
@@ -81,6 +88,7 @@ export function LaunchStep({
     startTransition(async () => {
       const res = await startPromoteAction(siteId, releaseId);
       if (!res.ok) return void toast.error(res.error);
+      setPromoteBusy(true);
       setPromoteDeployment({
         id: res.deploymentId,
         state: { status: "queued", steps: [], error: null },
@@ -90,7 +98,7 @@ export function LaunchStep({
   }
 
   function copy(text: string) {
-    navigator.clipboard.writeText(text).then(() => toast.success("Lien d'aperçu privé copié"));
+    navigator.clipboard.writeText(text).then(() => toast.success("Lien copié"));
   }
 
   return (
@@ -102,8 +110,8 @@ export function LaunchStep({
             {stagingOk && <CheckCircle2Icon className="text-success size-4" />}
           </CardTitle>
           <CardDescription>
-            La version {version} est publiée à une adresse privée, pour la relire en interne et la
-            faire valider par le client.
+            Version {version} déployée sur une adresse temporaire protégée, pour relecture interne
+            et validation par le client.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -115,10 +123,11 @@ export function LaunchStep({
               initialLogs={stagingDeployment.logs}
               compact
               onFinished={(s) => {
+                setStagingBusy(false);
                 if (s === "succeeded") {
                   setStagingOk(true);
                   toast.success("Aperçu privé prêt");
-                } else toast.error("L'aperçu privé n'a pas pu être préparé");
+                } else toast.error("La création de l'aperçu privé a échoué");
                 router.refresh();
               }}
             />
@@ -130,18 +139,18 @@ export function LaunchStep({
             >
               <span className="font-medium">{previewUrl}</span>
               <Button size="sm" variant="outline" onClick={() => copy(previewSecretUrl)}>
-                <CopyIcon /> Copier le lien d'aperçu privé
+                <CopyIcon /> Copier le lien secret
               </Button>
               {demo ? (
                 <Button size="sm" variant="ghost" asChild>
-                  <a href={releasePreviewPath} target="_blank" rel="noreferrer">
+                  <a href={localPreviewUrl} target="_blank" rel="noreferrer">
                     <ExternalLinkIcon /> Aperçu local (démo)
                   </a>
                 </Button>
               ) : (
                 <Button size="sm" variant="ghost" asChild>
                   <a href={previewSecretUrl} target="_blank" rel="noreferrer">
-                    <ExternalLinkIcon /> Ouvrir l'aperçu
+                    <ExternalLinkIcon /> Ouvrir
                   </a>
                 </Button>
               )}
@@ -149,10 +158,10 @@ export function LaunchStep({
                 size="sm"
                 variant="ghost"
                 onClick={deployStaging}
-                disabled={pending}
+                disabled={pending || stagingBusy || promoteBusy}
                 className="ml-auto"
               >
-                Republier l'aperçu
+                Republier l&apos;aperçu
               </Button>
             </div>
           ) : (
@@ -160,11 +169,11 @@ export function LaunchStep({
               <Button
                 size="lg"
                 onClick={deployStaging}
-                disabled={pending || stagingDeployment?.state.status === "running"}
+                disabled={pending || stagingBusy || promoteBusy}
                 data-testid="deploy-staging"
               >
-                {pending ? <Loader2Icon className="animate-spin" /> : <LockIcon />} Créer l'aperçu
-                privé
+                {pending ? <Loader2Icon className="animate-spin" /> : <LockIcon />} Créer
+                l&apos;aperçu privé
               </Button>
             </div>
           )}
@@ -178,8 +187,8 @@ export function LaunchStep({
             {liveOk && <CheckCircle2Icon className="text-success size-4" />}
           </CardTitle>
           <CardDescription>
-            Le site est publié sur {domain}, avec une connexion sécurisée (cadenas). Il apparaît
-            ensuite sur le tableau de bord.
+            Mise en ligne de la version relue sur {domain}, avec sa connexion sécurisée (cadenas).
+            Le site apparaît ensuite sur le tableau de bord.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -191,6 +200,7 @@ export function LaunchStep({
               initialLogs={promoteDeployment.logs}
               compact
               onFinished={(s) => {
+                setPromoteBusy(false);
                 if (s === "succeeded") {
                   setLiveOk(true);
                   toast.success(`${domain} est en ligne`);
@@ -208,7 +218,7 @@ export function LaunchStep({
               <Button
                 size="lg"
                 onClick={() => setConfirm(true)}
-                disabled={!stagingOk || pending || promoteDeployment?.state.status === "running"}
+                disabled={!stagingOk || pending || stagingBusy || promoteBusy}
                 data-testid="publish"
               >
                 <RocketIcon /> Mettre en ligne
@@ -223,8 +233,8 @@ export function LaunchStep({
           <DialogHeader>
             <DialogTitle>Mettre {domain} en ligne ?</DialogTitle>
             <DialogDescription>
-              La version {version}, visible dans l'aperçu privé, sera publiée pour tous sur {domain}{" "}
-              et www.{domain}. Vous pourrez revenir à la version précédente à tout moment depuis la
+              La version {version}, actuellement en aperçu privé, sera mise en ligne sur {domain} et
+              www.{domain}. Vous pourrez revenir à la version précédente à tout moment depuis la
               page du site.
             </DialogDescription>
           </DialogHeader>
@@ -232,7 +242,11 @@ export function LaunchStep({
             <Button variant="outline" onClick={() => setConfirm(false)}>
               Annuler
             </Button>
-            <Button onClick={publish} data-testid="confirm-publish">
+            <Button
+              onClick={publish}
+              disabled={pending || promoteBusy}
+              data-testid="confirm-publish"
+            >
               <RocketIcon /> Mettre en ligne
             </Button>
           </DialogFooter>

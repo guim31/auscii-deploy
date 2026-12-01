@@ -18,12 +18,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { formatEuro } from "@/lib/format";
+import { formatEuro, formatMoney } from "@/lib/format";
 import { normalizeFqdn } from "@/lib/slug";
 
 export type PlacementView =
   | { kind: "existing"; serverName: string; sitesCount: number; status: string }
-  | { kind: "new-server"; offerId: string; offerPrice: number | null; reasons: string[] };
+  | {
+      kind: "new-server";
+      offerId: string;
+      offerPrice: number | null;
+      offerError: string | null;
+      reasons: string[];
+    };
 
 export function DomainStep({
   siteId,
@@ -70,9 +76,11 @@ export function DomainStep({
   const normalized = normalizeFqdn(fqdn);
   const checked = check?.fqdn === normalized ? check : null;
   const needsPurchase = !owned;
+  const serverOrderBlocked = placement.kind === "new-server" && placement.offerPrice === null;
   const canSubmit =
     clientName.trim().length >= 2 &&
     normalized.length > 3 &&
+    !serverOrderBlocked &&
     (owned || (checked?.available ?? false));
 
   function runCheck(value = fqdn) {
@@ -116,22 +124,21 @@ export function DomainStep({
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <Card>
         <CardHeader>
-          <CardTitle>Nom de domaine et contact</CardTitle>
+          <CardTitle>Domaine et coordonnées</CardTitle>
           <CardDescription>
-            Nous vérifions en direct que le nom de domaine est libre. L'adresse email recevra les
-            messages envoyés depuis le formulaire de contact du site.
+            Le domaine est vérifié en direct chez Gandi. L'adresse email recevra les messages du
+            formulaire de contact.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
           {!gandiConfigured && (
             <Alert variant="info">
               <AlertTriangleIcon />
-              <AlertTitle>Achat de nom de domaine indisponible</AlertTitle>
+              <AlertTitle>Gandi n'est pas configuré</AlertTitle>
               <AlertDescription>
-                La connexion à Gandi, le service qui vend les noms de domaine, n'est pas encore
-                réglée. Indiquez un domaine que le client ou l'agence possède déjà. Les réglages du
-                domaine à faire seront indiqués sur la page du site, une fois la préparation
-                terminée.
+                Indiquez un domaine que vous possédez déjà. Les réglages du domaine (DNS) à faire
+                seront affichés sur la page du site une fois l'infrastructure prête. Pour acheter un
+                domaine depuis l'outil, connectez d'abord Gandi (Paramètres, Services connectés).
               </AlertDescription>
             </Alert>
           )}
@@ -159,7 +166,6 @@ export function DomainStep({
                     runCheck();
                   }
                 }}
-                disabled={owned}
               />
               {!owned && (
                 <Button
@@ -184,7 +190,8 @@ export function DomainStep({
                 )}
                 {checked.available ? (
                   <>
-                    {checked.fqdn} est disponible · {formatEuro(checked.price)} la première année
+                    {checked.fqdn} est disponible · {formatMoney(checked.price, checked.currency)}{" "}
+                    la première année
                   </>
                 ) : (
                   <>
@@ -207,7 +214,7 @@ export function DomainStep({
                     }}
                     className="hover:bg-accent rounded-full border px-2.5 py-1 disabled:opacity-40"
                   >
-                    {s.fqdn} {s.available ? `· ${formatEuro(s.price)}` : "· déjà pris"}
+                    {s.fqdn} {s.available ? `· ${formatMoney(s.price, s.currency)}` : "· pris"}
                   </button>
                 ))}
               </div>
@@ -219,8 +226,7 @@ export function DomainStep({
                 onChange={(e) => setOwned(e.target.checked)}
                 className="size-4"
               />
-              L'agence possède déjà ce domaine chez Gandi (pas d'achat, seuls les réglages du
-              domaine seront faits)
+              Ce domaine existe déjà (compte Gandi de l'agence ou autre registrar) : pas d'achat
             </label>
           </div>
 
@@ -235,7 +241,7 @@ export function DomainStep({
             />
             <p className="text-muted-foreground text-xs">
               Facultatif. Les messages envoyés depuis le site arrivent à cette adresse et restent
-              consultables ici.
+              visibles dans l'outil.
             </p>
           </div>
         </CardContent>
@@ -245,7 +251,7 @@ export function DomainStep({
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <ServerIcon className="size-4" /> Hébergement
+              <ServerIcon className="size-4" /> Serveur
             </CardTitle>
           </CardHeader>
           <CardContent className="text-sm">
@@ -257,7 +263,8 @@ export function DomainStep({
             ) : (
               <div className="flex flex-col gap-3">
                 <p>
-                  Les serveurs actuels sont pleins. Un nouveau serveur sera commandé chez Scaleway
+                  Aucun serveur n'a de place disponible. Un nouveau serveur{" "}
+                  <strong>{placement.offerId}</strong> sera commandé
                   {placement.offerPrice !== null && (
                     <>
                       {" "}
@@ -266,26 +273,29 @@ export function DomainStep({
                   )}
                   .
                 </p>
-                <details className="text-muted-foreground text-sm">
-                  <summary className="cursor-pointer">Détails techniques</summary>
-                  <p className="mt-1 text-xs">Offre : {placement.offerId}</p>
-                  {placement.reasons.length > 0 && (
-                    <p className="text-xs">{placement.reasons.join(" · ")}</p>
-                  )}
-                </details>
+                {placement.reasons.length > 0 && (
+                  <p className="text-muted-foreground text-xs">{placement.reasons.join(" · ")}</p>
+                )}
+                {placement.offerPrice === null && (
+                  <p className="text-destructive text-xs">
+                    Commande impossible : {placement.offerError ?? "prix de l'offre indisponible"}.
+                    Vérifiez l'intégration Scaleway, ou ajoutez un serveur existant dans Paramètres
+                    &gt; Serveurs.
+                  </p>
+                )}
                 <label className="flex items-start gap-2">
                   <input
                     type="checkbox"
                     className="mt-0.5 size-4"
                     checked={confirmServer}
                     onChange={(e) => setConfirmServer(e.target.checked)}
-                    disabled={!isAdmin}
+                    disabled={!isAdmin || placement.offerPrice === null}
                   />
                   <span>
                     Je confirme la commande de ce serveur
                     {!isAdmin && (
                       <span className="text-muted-foreground block text-xs">
-                        Seul un administrateur peut confirmer
+                        Réservé aux administrateurs
                       </span>
                     )}
                   </span>
@@ -305,8 +315,8 @@ export function DomainStep({
                 <>
                   <p>
                     <strong>{checked.fqdn}</strong> sera acheté chez Gandi pour{" "}
-                    <strong>{formatEuro(checked.price)}</strong> la première année, puis renouvelé
-                    chaque année.
+                    <strong>{formatMoney(checked.price, checked.currency)}</strong> (première année,
+                    renouvellement annuel).
                   </p>
                   <label className="flex items-start gap-2">
                     <input
@@ -321,7 +331,7 @@ export function DomainStep({
                       Je confirme cet achat
                       {!isAdmin && (
                         <span className="text-muted-foreground block text-xs">
-                          Seul un administrateur peut confirmer
+                          Réservé aux administrateurs
                         </span>
                       )}
                     </span>
@@ -351,7 +361,7 @@ export function DomainStep({
           data-testid="start-provisioning"
         >
           {submitting && <Loader2Icon className="animate-spin" />}
-          Lancer la préparation
+          Préparer l'hébergement
         </Button>
       </div>
     </div>

@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
-  disconnectIntegrationAction,
+  deleteIntegrationAction,
   saveIntegrationAction,
   testIntegrationAction,
 } from "@/server/actions/settings";
@@ -21,22 +21,21 @@ import { ResendDomainPanel } from "./resend-domain-panel";
 export type IntegrationState = {
   name: IntegrationName;
   configured: boolean;
-  /** Saved fields: the value for public ones, `true` for secrets. */
-  saved: Record<string, string | true>;
   updatedAt: string | null;
   lastTestAt: string | null;
   lastTestOk: boolean | null;
+  /** Saved values of the non-secret fields (organisation, identifiers…), shown for editing. */
+  values: Record<string, string>;
 };
 
 const FIELDS: Record<
-  IntegrationName,
+  Exclude<IntegrationName, "ssh">,
   {
     title: string;
     description: string;
     fields: {
       key: string;
       label: string;
-      hint?: string;
       secret?: boolean;
       multiline?: boolean;
       placeholder?: string;
@@ -46,84 +45,45 @@ const FIELDS: Record<
   gandi: {
     title: "Gandi",
     description:
-      "Noms de domaine. Sert à vérifier qu'un nom est libre, à l'acheter et à faire ses réglages automatiquement.",
+      "Achat des domaines et DNS (LiveDNS). Jeton personnel (PAT) avec les droits « Voir et renouveler les domaines », « Acheter des domaines » et « Gérer les enregistrements LiveDNS ».",
     fields: [
-      {
-        key: "apiKey",
-        label: "Personal Access Token",
-        hint: "Jeton d'accès personnel, à créer dans le compte Gandi de l'agence (admin.gandi.net). Cochez les droits « Voir et renouveler les domaines », « Acheter des domaines » et « Gérer les enregistrements LiveDNS ».",
-        secret: true,
-      },
+      { key: "apiKey", label: "Personal Access Token", secret: true },
       {
         key: "organizationId",
         label: "Identifiant d'organisation (sharing_id)",
-        hint: "Facultatif. Utile seulement si le compte Gandi gère plusieurs organisations : le bouton « Tester la connexion » affiche celles qui sont disponibles.",
         placeholder: "facultatif",
       },
     ],
   },
   scaleway: {
     title: "Scaleway",
-    description: "Serveurs. Sert à commander et à supprimer les serveurs qui hébergent les sites.",
+    description:
+      "Commande et suppression des serveurs (Instances). Clé API IAM avec les permissions InstancesFullAccess et BlockStorageFullAccess sur le projet, et l'identifiant du projet (UUID).",
     fields: [
-      {
-        key: "secretKey",
-        label: "Clé secrète (Secret key)",
-        hint: "Clé API à créer dans la console Scaleway, rubrique IAM, avec la permission InstancesFullAccess sur le projet.",
-        secret: true,
-      },
-      {
-        key: "projectId",
-        label: "Identifiant du projet (Project ID)",
-        hint: "Visible dans la console Scaleway, sur la page des réglages du projet.",
-      },
+      { key: "secretKey", label: "Secret key", secret: true },
+      { key: "projectId", label: "Project ID" },
     ],
   },
   github: {
     title: "GitHub",
     description:
-      "Sauvegardes. Chaque site a sa sauvegarde privée sur GitHub, avec toutes ses versions. Les gérants n'ont pas besoin de compte GitHub.",
+      "GitHub App installée sur l'organisation GitHub de l'agence (pas sur un compte personnel), un dépôt privé par site. Permissions : Contents (lecture/écriture), Administration (lecture/écriture), Metadata (lecture). L'Installation ID est dans l'URL de la page d'installation.",
     fields: [
-      {
-        key: "org",
-        label: "Organisation",
-        hint: "Nom de l'organisation GitHub de l'agence, tel qu'il apparaît dans l'adresse github.com/…",
-        placeholder: "auscii",
-      },
-      {
-        key: "appId",
-        label: "Identifiant de l'application (App ID)",
-        hint: "Sur la page de réglages de la GitHub App de l'agence. Permissions nécessaires : Contents et Administration en lecture et écriture, Metadata en lecture.",
-      },
-      {
-        key: "installationId",
-        label: "Identifiant d'installation (Installation ID)",
-        hint: "Le nombre qui termine l'adresse de la page d'installation de l'application sur l'organisation.",
-      },
-      {
-        key: "privateKey",
-        label: "Clé privée (PEM)",
-        hint: "Fichier .pem créé sur la page de la GitHub App (Private keys). Collez tout son contenu.",
-        secret: true,
-        multiline: true,
-      },
+      { key: "org", label: "Organisation", placeholder: "auscii" },
+      { key: "appId", label: "App ID" },
+      { key: "installationId", label: "Installation ID" },
+      { key: "privateKey", label: "Clé privée (PEM)", secret: true, multiline: true },
     ],
   },
   resend: {
     title: "Resend",
     description:
-      "Emails. Sert à transmettre les messages des formulaires de contact et à envoyer les alertes à l'agence.",
+      "Messages des formulaires de contact et alertes à l'agence. Clé API avec accès complet (les domaines sont gérés depuis l'outil).",
     fields: [
-      {
-        key: "apiKey",
-        label: "Clé API (API key)",
-        hint: "À créer sur resend.com, rubrique API Keys, avec l'accès complet (Full access) : l'outil gère lui-même le domaine d'envoi.",
-        secret: true,
-      },
+      { key: "apiKey", label: "API key", secret: true },
       {
         key: "from",
         label: "Expéditeur (facultatif)",
-        hint: "Nom et adresse affichés comme expéditeur. Laissez vide pour utiliser l'expéditeur par défaut indiqué plus bas.",
         placeholder: "AUSCII <no-reply@auscii.site>",
       },
     ],
@@ -131,29 +91,10 @@ const FIELDS: Record<
   anthropic: {
     title: "Anthropic",
     description:
-      "Relecture automatique. Sert à relire les sites à l'étape 3 : référencement, accessibilité et textes.",
+      "Rapport de relecture Claude à l'étape 3 (SEO, accessibilité, contenu). Clé API de la console Anthropic ; le modèle est facultatif.",
     fields: [
-      {
-        key: "apiKey",
-        label: "Clé API (API key)",
-        hint: "À créer sur console.anthropic.com, rubrique API Keys.",
-        secret: true,
-      },
-      {
-        key: "model",
-        label: "Modèle (facultatif)",
-        hint: "Laissez vide pour utiliser le modèle par défaut.",
-        placeholder: "claude-opus-5 par défaut",
-      },
-    ],
-  },
-  ssh: {
-    title: "Clé d'accès aux serveurs",
-    description:
-      "Clé avec laquelle l'outil se connecte aux serveurs. La partie publique est installée sur chaque serveur commandé.",
-    fields: [
-      { key: "publicKey", label: "Clé publique", multiline: true },
-      { key: "privateKey", label: "Clé privée", secret: true, multiline: true },
+      { key: "apiKey", label: "API key", secret: true },
+      { key: "model", label: "Modèle (facultatif)", placeholder: "claude-opus-5 par défaut" },
     ],
   },
 };
@@ -161,40 +102,37 @@ const FIELDS: Record<
 type MailContext = { techDomain: string; defaultSender: string };
 
 function IntegrationCard({ state, mail }: { state: IntegrationState; mail: MailContext }) {
-  const def = FIELDS[state.name];
-  const initial = () =>
-    Object.fromEntries(
-      Object.entries(state.saved).filter(([, v]) => typeof v === "string") as [string, string][],
-    );
-  const [values, setValues] = useState<Record<string, string>>(initial);
+  const def = FIELDS[state.name as Exclude<IntegrationName, "ssh">];
+  const [values, setValues] = useState<Record<string, string>>(state.values);
   const [pending, startTransition] = useTransition();
 
   function save() {
-    // Secrets left empty keep their saved value; a public field emptied on purpose is removed.
-    const clear = Object.keys(state.saved).filter(
-      (k) => typeof state.saved[k] === "string" && !(values[k] ?? "").trim(),
-    );
     startTransition(async () => {
-      const res = await saveIntegrationAction(state.name, { set: values, clear });
+      const res = await saveIntegrationAction(state.name, values);
       if (!res.ok) toast.error(res.error);
       else {
-        toast.success(`${def.title} : réglages enregistrés`);
-        setValues((v) =>
+        toast.success(`${def.title} enregistré`);
+        // Secrets are never shown back; the other fields keep what was saved.
+        setValues(
           Object.fromEntries(
-            Object.entries(v).filter(([k]) => !def.fields.find((f) => f.key === k)?.secret),
+            def.fields.filter((f) => !f.secret).map((f) => [f.key, values[f.key] ?? ""]),
           ),
         );
       }
     });
   }
-  function disconnect() {
-    if (!confirm(`Déconnecter ${def.title} ? Toutes ses clés enregistrées seront effacées.`))
+  function remove() {
+    if (
+      !window.confirm(
+        `Supprimer les clés ${def.title} ? Les fonctions qui en dépendent s'arrêteront.`,
+      )
+    )
       return;
     startTransition(async () => {
-      const res = await disconnectIntegrationAction(state.name);
+      const res = await deleteIntegrationAction(state.name);
       if (!res.ok) toast.error(res.error);
       else {
-        toast.success(`${def.title} déconnecté`);
+        toast.success(`${def.title} supprimé`);
         setValues({});
       }
     });
@@ -227,7 +165,7 @@ function IntegrationCard({ state, mail }: { state: IntegrationState; mail: MailC
             <>
               {" "}
               · dernier test {formatDateTime(state.lastTestAt)} :{" "}
-              {state.lastTestOk ? "réussi" : "échoué"}
+              {state.lastTestOk ? "ok" : "échec"}
             </>
           )}
         </CardDescription>
@@ -242,8 +180,8 @@ function IntegrationCard({ state, mail }: { state: IntegrationState; mail: MailC
                 value={values[f.key] ?? ""}
                 onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
                 placeholder={
-                  state.saved[f.key] === true
-                    ? "•••••• enregistrée, laisser vide pour la garder"
+                  state.configured && f.secret
+                    ? "•••••• (enregistrée, laissez vide pour la garder)"
                     : f.placeholder
                 }
                 className="font-mono text-xs"
@@ -257,28 +195,22 @@ function IntegrationCard({ state, mail }: { state: IntegrationState; mail: MailC
                 value={values[f.key] ?? ""}
                 onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
                 placeholder={
-                  state.saved[f.key] === true
-                    ? "•••••• enregistrée, laisser vide pour la garder"
+                  state.configured && f.secret
+                    ? "•••••• (enregistrée, laissez vide pour la garder)"
                     : f.placeholder
                 }
               />
             )}
-            {f.hint && <p className="text-muted-foreground text-xs">{f.hint}</p>}
           </div>
         ))}
         <div className="flex justify-end gap-2">
           {state.configured && (
-            <Button
-              variant="ghost"
-              className="text-destructive mr-auto"
-              onClick={disconnect}
-              disabled={pending}
-            >
-              Déconnecter
+            <Button variant="ghost" onClick={remove} disabled={pending} className="mr-auto">
+              Supprimer
             </Button>
           )}
           <Button variant="outline" onClick={test} disabled={pending || !state.configured}>
-            Tester la connexion
+            Tester
           </Button>
           <Button onClick={save} disabled={pending}>
             {pending && <Loader2Icon className="animate-spin" />} Enregistrer

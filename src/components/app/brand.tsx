@@ -18,11 +18,11 @@ export function Brand({ size = "md", className }: { size?: "md" | "lg"; classNam
     );
   }
   return (
-    <span className={cn("flex items-center gap-2.5", className)}>
+    <span className={cn("flex shrink-0 items-center gap-2.5", className)}>
       <img src="/brand/auscii-gem.png" alt="" className="h-9 w-auto" />
       <span className="flex flex-col gap-1">
         <img src="/brand/auscii-wordmark.png" alt="AUSCII" className="h-[22px] w-auto" />
-        <span className="text-brand-strong text-[0.6rem] leading-none font-semibold tracking-[0.2em] uppercase">
+        <span className="text-brand-strong text-[0.6rem] leading-none font-semibold tracking-[0.2em] whitespace-nowrap uppercase">
           Mise en ligne
         </span>
       </span>

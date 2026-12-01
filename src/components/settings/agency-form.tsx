@@ -33,7 +33,9 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
     agencyName: settings.agencyName,
     alertEmail: settings.alertEmail,
     techDomain: settings.techDomain,
+    previewDomain: settings.previewDomain ?? "",
     previewSubdomain: settings.previewSubdomain,
+    confirmPreviewChange: "",
     defaultOffer: settings.defaultOffer,
     defaultZone: settings.defaultZone,
     gandiOrganizationId: settings.gandiContact.organizationId,
@@ -46,6 +48,7 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
     gandiZip: settings.gandiContact.zip,
     gandiCity: settings.gandiContact.city,
     gandiCountry: settings.gandiContact.country,
+    gandiSiren: settings.gandiContact.siren ?? "",
     diskUsedPctMax: String(settings.capacity.diskUsedPctMax),
     ramUsedPctMax: String(settings.capacity.ramUsedPctMax),
     loadPerVcpuMax: String(settings.capacity.loadPerVcpuMax),
@@ -59,17 +62,15 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
     startTransition(async () => {
       const res = await saveAgencyAction(values);
       if (!res.ok) toast.error(res.error);
-      else toast.success("Paramètres enregistrés");
+      else {
+        toast.success("Paramètres enregistrés");
+        setValues((v) => ({ ...v, confirmPreviewChange: "" }));
+      }
       router.refresh();
     });
   }
   function reset() {
-    if (
-      !confirm(
-        "Remettre les données de démonstration à zéro ? Les changements faits en démo seront perdus.",
-      )
-    )
-      return;
+    if (!confirm("Réinitialiser les données de démonstration ?")) return;
     startTransition(async () => {
       const res = await resetDemoAction();
       if (!res.ok) toast.error(res.error);
@@ -84,9 +85,10 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
         <CardHeader>
           <CardTitle className="text-base">Identité et domaine technique</CardTitle>
           <CardDescription>
-            Le domaine technique, géré chez Gandi, sert à l'adresse de l'outil (deploy.…) et aux
-            liens d'aperçu privé (client.preview.…). Le domaine principal de l'agence n'est jamais
-            modifié.
+            Le domaine technique (chez Gandi) porte l'outil (deploy.…) et l'adresse d'envoi des
+            emails. Les aperçus privés des clients doivent vivre sur un autre domaine, acheté pour
+            cet usage : le code des sites clients ne partage alors jamais les cookies de l'outil. Le
+            domaine principal de l'agence n'est jamais modifié.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
@@ -103,14 +105,25 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
             value={values.alertEmail}
             onChange={set("alertEmail")}
             placeholder="contact@auscii.com"
-            hint="Reçoit les alertes : nom de domaine bientôt expiré, connexion sécurisée en panne, mise en ligne en échec."
+            hint="Reçoit les alertes : nom de domaine qui expire, connexion sécurisée en panne, mise en ligne en échec."
           />
           <Field
             id="techDomain"
             label="Domaine technique"
             value={values.techDomain}
             onChange={set("techDomain")}
-            hint={`Adresse des aperçus privés : client.${values.previewSubdomain}.${values.techDomain}`}
+          />
+          <Field
+            id="previewDomain"
+            label="Domaine des aperçus privés"
+            value={values.previewDomain}
+            onChange={set("previewDomain")}
+            placeholder="auscii-preview.site"
+            hint={
+              values.previewDomain
+                ? `Aperçus privés : client.${values.previewSubdomain}.${values.previewDomain}`
+                : `Vide : client.${values.previewSubdomain}.${values.techDomain} (déconseillé, même domaine que l'outil)`
+            }
           />
           <Field
             id="previewSubdomain"
@@ -118,11 +131,25 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
             value={values.previewSubdomain}
             onChange={set("previewSubdomain")}
           />
+          <label className="flex items-start gap-2 text-xs sm:col-span-2">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4"
+              checked={values.confirmPreviewChange === "yes"}
+              onChange={(e) =>
+                setValues({ ...values, confirmPreviewChange: e.target.checked ? "yes" : "" })
+              }
+            />
+            <span className="text-muted-foreground">
+              Je sais que changer le domaine technique ou celui des aperçus privés casse les liens
+              d'aperçu déjà envoyés : il faudra republier ces aperçus.
+            </span>
+          </label>
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Serveurs et noms de domaine</CardTitle>
+          <CardTitle className="text-base">Serveurs et registrar</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <Field
@@ -130,12 +157,11 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
             label="Offre Scaleway par défaut"
             value={values.defaultOffer}
             onChange={set("defaultOffer")}
-            hint="Modèle de serveur commandé. DEV1-S : 2 processeurs, 2 Go de mémoire, 20 Go d'espace disque."
+            hint="Identifiant Scaleway exact, ex. DEV1-S (2 vCPU, 2 Go). Jamais remplacé par une autre offre."
           />
           <Field
             id="defaultZone"
-            label="Zone Scaleway"
-            hint="Centre de données où sont créés les serveurs, par exemple fr-par-1 (Paris)."
+            label="Zone"
             value={values.defaultZone}
             onChange={set("defaultZone")}
           />
@@ -144,7 +170,7 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
             label="Organisation Gandi (sharing_id)"
             value={values.gandiOrganizationId}
             onChange={set("gandiOrganizationId")}
-            hint="Organisation Gandi propriétaire des domaines achetés."
+            hint="Propriétaire des domaines achetés"
           />
           <Field
             id="gandiEmail"
@@ -159,9 +185,8 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
         <CardHeader>
           <CardTitle className="text-base">Propriétaire des domaines (contact Gandi)</CardTitle>
           <CardDescription>
-            L'agence est la propriétaire légale des domaines achetés. Ces coordonnées sont
-            transmises à Gandi à chaque achat. Tous les champs sont obligatoires pour pouvoir
-            acheter.
+            L'agence est le propriétaire légal des domaines achetés. Ces coordonnées sont transmises
+            à Gandi à chaque achat ; tous les champs sont obligatoires pour acheter.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
@@ -177,7 +202,7 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
             placeholder="+33.612345678"
             value={values.gandiPhone}
             onChange={set("gandiPhone")}
-            hint="Format international, avec un point après l'indicatif."
+            hint="Format international avec un point après l'indicatif"
           />
           <Field
             id="gandiGivenName"
@@ -216,21 +241,27 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
             onChange={set("gandiCountry")}
             maxLength={2}
           />
+          <Field
+            id="gandiSiren"
+            label="SIREN de l'agence"
+            value={values.gandiSiren}
+            onChange={set("gandiSiren")}
+            hint="Exigé par l'AFNIC pour qu'une société soit titulaire d'un domaine en .fr."
+          />
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Capacité des serveurs</CardTitle>
           <CardDescription>
-            Au-delà de ces limites, un serveur n'accueille plus de nouveau site et l'outil propose
-            d'en commander un autre. Le seuil d'alerte signale les serveurs qui approchent de la
-            limite.
+            Un serveur n'accueille plus de nouveau site au-delà de ces seuils ; un nouveau serveur
+            est alors proposé. Le seuil d'alerte signale les serveurs qui approchent de la limite.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3">
           <Field
             id="diskUsedPctMax"
-            label="Espace disque max (%)"
+            label="Disque max (%)"
             type="number"
             value={values.diskUsedPctMax}
             onChange={set("diskUsedPctMax")}
@@ -244,8 +275,7 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
           />
           <Field
             id="loadPerVcpuMax"
-            label="Occupation max par processeur"
-            hint="0,8 correspond à un processeur occupé environ 80 % du temps."
+            label="Charge max par vCPU"
             type="number"
             step="0.1"
             value={values.loadPerVcpuMax}
@@ -253,14 +283,14 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
           />
           <Field
             id="sitesHardCap"
-            label="Nombre max de sites par serveur"
+            label="Plafond de sites par serveur"
             type="number"
             value={values.sitesHardCap}
             onChange={set("sitesHardCap")}
           />
           <Field
             id="warnPct"
-            label="Seuil d'alerte (% de la limite)"
+            label="Seuil d'alerte (% du max)"
             type="number"
             value={values.warnPct}
             onChange={set("warnPct")}
@@ -278,7 +308,7 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
         <div className="flex items-center gap-3">
           {demoForced && (
             <span className="text-muted-foreground text-xs">
-              Mode démo imposé par la configuration du serveur (DEMO_MODE)
+              Mode démo forcé par DEMO_MODE=true
             </span>
           )}
           <Button onClick={save} disabled={pending}>
