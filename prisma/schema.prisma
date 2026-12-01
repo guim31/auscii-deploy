@@ -190,6 +190,8 @@ model Site {
   stagingReleaseId String?
   liveReleaseId    String?
   lastPublishedAt  DateTime?
+  /// Monthly subscription the client pays the agency, in euros excl. VAT (entered by hand).
+  monthlyFee       Float?
   isDemo           Boolean          @default(false)
   createdById      String?
   createdAt        DateTime         @default(now())
@@ -220,6 +222,26 @@ model Domain {
   lastCheckedAt DateTime?
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
+}
+
+// ---------- Finances ----------
+
+enum ExpensePeriod {
+  monthly
+  yearly
+}
+
+/// A recurring cost of the agency for this activity (subscription, tool…), entered by hand.
+/// Servers and domain names are counted automatically and do not belong here.
+model Expense {
+  id        String        @id @default(cuid())
+  label     String
+  amount    Float
+  period    ExpensePeriod @default(monthly)
+  note      String?
+  isDemo    Boolean       @default(false)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
 }
 
 model Release {

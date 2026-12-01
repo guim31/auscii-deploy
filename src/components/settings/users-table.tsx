@@ -44,7 +44,8 @@ export function UsersTable({ users, meId }: { users: Row[]; meId: string }) {
     });
   }
   function remove(id: string, email: string) {
-    if (!confirm(`Supprimer le compte ${email} ?`)) return;
+    if (!confirm(`Supprimer le compte ${email} ? Cette personne ne pourra plus se connecter.`))
+      return;
     startTransition(async () => {
       const res = await deleteUserAction(id);
       if (!res.ok) toast.error(res.error);
@@ -91,7 +92,7 @@ export function UsersTable({ users, meId }: { users: Row[]; meId: string }) {
                         variant="ghost"
                         onClick={() => remove(u.id, u.email)}
                         disabled={pending}
-                        title="Supprimer"
+                        title="Supprimer le compte"
                       >
                         <Trash2Icon />
                       </Button>

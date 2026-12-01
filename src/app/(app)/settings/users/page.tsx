@@ -15,7 +15,7 @@ export default async function UsersPage() {
     <>
       <PageHeader
         title="Utilisateurs"
-        description="Les gérants se connectent avec un email et un mot de passe. Les administrateurs peuvent en plus confirmer les achats et modifier les paramètres."
+        description="Chaque personne se connecte avec son email et son mot de passe. Les administrateurs peuvent en plus confirmer les achats (noms de domaine, serveurs) et modifier les paramètres."
       />
       <UsersTable
         users={users.map((u) => ({ ...u, createdAt: u.createdAt.toISOString() }))}

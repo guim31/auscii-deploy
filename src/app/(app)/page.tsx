@@ -9,19 +9,46 @@ import { seedDemo } from "@/server/demo/seed";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/app/page-header";
 import { SiteCard, type SiteCardData } from "@/components/sites/site-card";
+import { SiteThumbnail, type Thumbnail } from "@/components/sites/site-thumbnail";
 import { ServersBanner } from "@/components/sites/servers-banner";
 import { SiteStatusBadge } from "@/components/app/status-badge";
 import { relativeTime } from "@/lib/format";
+import { previewPath } from "@/server/preview";
 
 export const dynamic = "force-dynamic";
 
-const RESUME_STEP: Record<string, string> = {
-  draft: "step-1",
-  provisioning: "step-2",
-  error: "step-2",
-  ready: "step-3",
-  preview: "step-4",
+/** Where to resume an unfinished site, and what the next step means for the user. */
+const NEXT_STEP: Record<string, { step: string; hint: string; action: string }> = {
+  draft: { step: "step-1", hint: "Choisir le nom de domaine du site.", action: "Continuer" },
+  provisioning: {
+    step: "step-2",
+    hint: "L'hébergement et le nom de domaine sont en cours de préparation.",
+    action: "Suivre",
+  },
+  error: {
+    step: "step-2",
+    hint: "La préparation s'est arrêtée sur un problème.",
+    action: "Voir le problème",
+  },
+  ready: { step: "step-3", hint: "Tout est prêt, il reste à déposer le site.", action: "Déposer" },
+  preview: {
+    step: "step-4",
+    hint: "L'aperçu privé est prêt. Vérifiez-le avant de mettre le site en ligne.",
+    action: "Valider",
+  },
 };
+
+function thumbnailFor(site: {
+  id: string;
+  screenshotPath: string | null;
+  liveReleaseId: string | null;
+  stagingReleaseId: string | null;
+}): Thumbnail {
+  if (site.screenshotPath && !site.screenshotPath.endsWith(".svg"))
+    return { kind: "image", src: `/api/screenshots/${site.id}` };
+  const release = site.liveReleaseId ?? site.stagingReleaseId;
+  return release ? { kind: "frame", src: previewPath(release) } : null;
+}
 
 export default async function DashboardPage() {
   await requireUser();
@@ -32,7 +59,7 @@ export default async function DashboardPage() {
     listCandidates(settings.demoMode),
   ]);
   const live = sites.filter((s) => s.status === "live");
-  const inProgress = sites.filter((s) => s.status !== "live");
+  const todo = sites.filter((s) => s.status !== "live");
   const servers = candidates.map((c) => ({
     id: c.id,
     name: c.name,
@@ -41,89 +68,107 @@ export default async function DashboardPage() {
     verdict: evaluateServer(c, settings.capacity),
   }));
 
-  const cards: SiteCardData[] = live.map((s) => ({
-    id: s.id,
-    clientName: s.clientName,
-    domain: s.domain,
-    previewHost: s.previewHost,
-    previewToken: s.previewToken,
-    status: s.status,
-    serverName: s.server?.name ?? null,
-    screenshot: Boolean(s.screenshotPath),
-    lastPublishedAt: s.lastPublishedAt?.toISOString() ?? null,
-    ssl: s.sslChecks[0]
-      ? {
-          ok: s.sslChecks[0].ok,
-          issuer: s.sslChecks[0].issuer,
-          expiresAt: s.sslChecks[0].expiresAt?.toISOString() ?? null,
-        }
-      : null,
-    domainExpiresAt: s.domainRecord?.expiresAt?.toISOString() ?? null,
-    domainAutorenew: s.domainRecord?.autorenew ?? false,
-    liveReleaseId: s.liveReleaseId,
-    stagingReleaseId: s.stagingReleaseId,
-    demo: s.isDemo,
-  }));
+  const cards: SiteCardData[] = live.map((s) => {
+    const release = s.liveReleaseId ?? s.stagingReleaseId;
+    return {
+      id: s.id,
+      clientName: s.clientName,
+      domain: s.domain,
+      status: s.status,
+      thumbnail: thumbnailFor(s),
+      previewSrc: release ? previewPath(release) : null,
+      lastPublishedAt: s.lastPublishedAt?.toISOString() ?? null,
+      ssl: s.sslChecks[0]
+        ? { ok: s.sslChecks[0].ok, expiresAt: s.sslChecks[0].expiresAt?.toISOString() ?? null }
+        : null,
+      domainExpiresAt: s.domainRecord?.expiresAt?.toISOString() ?? null,
+      domainAutorenew: s.domainRecord?.autorenew ?? false,
+      demo: s.isDemo,
+    };
+  });
+
+  const summary = [
+    `${live.length} en ligne`,
+    todo.length ? `${todo.length} en cours` : null,
+  ].filter(Boolean);
 
   return (
     <>
       <PageHeader
-        title="Sites en production"
-        description={
-          live.length
-            ? `${live.length} site${live.length > 1 ? "s" : ""} en ligne`
-            : "Aucun site en ligne pour le moment"
-        }
+        title="Sites clients"
+        description={sites.length ? summary.join(" · ") : "Aucun site pour le moment"}
         actions={
           <Button asChild size="lg">
             <Link href="/deploy/new">
-              <PlusIcon /> Déployer un nouveau site
+              <PlusIcon /> Mettre en ligne un site
             </Link>
           </Button>
         }
       />
-      <ServersBanner servers={servers} />
 
-      {inProgress.length > 0 && (
-        <section className="mb-8">
-          <h2 className="text-muted-foreground mb-3 text-sm font-medium">En cours</h2>
-          <div className="bg-card divide-y rounded-lg border">
-            {inProgress.map((s) => (
-              <div key={s.id} className="flex items-center gap-4 px-4 py-3 text-sm">
-                <SiteStatusBadge status={s.status} />
-                <div className="min-w-0 flex-1">
-                  <div className="font-medium">{s.clientName}</div>
-                  <div className="text-muted-foreground truncate text-xs">
-                    {s.domain ?? "domaine à définir"} · modifié {relativeTime(s.updatedAt)}
+      {todo.length > 0 && (
+        <section className="mb-10">
+          <h2 className="mb-3 text-lg font-semibold">À terminer</h2>
+          <div className="grid gap-3">
+            {todo.map((s) => {
+              const next = NEXT_STEP[s.status] ?? NEXT_STEP.draft;
+              return (
+                <Link
+                  key={s.id}
+                  href={`/deploy/${s.id}/${next.step}`}
+                  className="bg-card hover:border-brand/60 group flex items-center gap-5 rounded-xl border p-3 pr-5 shadow-xs transition-colors"
+                >
+                  <SiteThumbnail
+                    thumbnail={thumbnailFor(s)}
+                    title={s.clientName}
+                    className="hidden w-40 shrink-0 rounded-md border sm:block"
+                    compact
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-display font-semibold">{s.clientName}</span>
+                      <SiteStatusBadge status={s.status} />
+                    </div>
+                    <p className="mt-1 text-sm">{next.hint}</p>
+                    <p className="text-muted-foreground mt-0.5 text-xs">
+                      {s.domain ?? "Nom de domaine à choisir"} · dernière modification{" "}
+                      {relativeTime(s.updatedAt)}
+                    </p>
                   </div>
-                </div>
-                <Button variant="outline" size="sm" asChild>
-                  <Link href={`/deploy/${s.id}/${RESUME_STEP[s.status] ?? "step-1"}`}>
-                    Reprendre <ArrowRightIcon />
-                  </Link>
-                </Button>
-              </div>
-            ))}
+                  <span className="bg-primary text-primary-foreground group-hover:bg-primary/90 flex shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium">
+                    {next.action} <ArrowRightIcon className="size-4" />
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}
 
       {cards.length > 0 ? (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {cards.map((site) => (
-            <SiteCard key={site.id} site={site} />
-          ))}
-        </div>
+        <section>
+          <h2 className="mb-3 text-lg font-semibold">En ligne</h2>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {cards.map((site) => (
+              <SiteCard key={site.id} site={site} />
+            ))}
+          </div>
+        </section>
       ) : (
-        <div className="rounded-xl border border-dashed p-12 text-center">
-          <p className="text-muted-foreground">Votre premier site vous attend.</p>
-          <Button asChild className="mt-4">
+        <div className="bg-card rounded-xl border border-dashed p-12 text-center">
+          <p className="font-display text-lg font-semibold">Aucun site en ligne pour le moment</p>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Choisissez un nom de domaine, déposez le site, vérifiez l'aperçu : c'est en ligne.
+          </p>
+          <Button asChild className="mt-5">
             <Link href="/deploy/new">
-              <PlusIcon /> Déployer un nouveau site
+              <PlusIcon /> Mettre en ligne un site
             </Link>
           </Button>
         </div>
       )}
+
+      <ServersBanner servers={servers} />
     </>
   );
 }

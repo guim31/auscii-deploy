@@ -40,7 +40,7 @@ export function ResendDomainPanel({
       toast.success(
         res.domain.status === "verified"
           ? `Domaine ${res.domain.name} vérifié`
-          : `Domaine ${res.domain.name} déclaré, vérification en cours`,
+          : `Domaine ${res.domain.name} déclaré, validation en cours`,
       );
     });
   }
@@ -55,10 +55,11 @@ export function ResendDomainPanel({
   return (
     <div className="mt-2 flex flex-col gap-3 border-t pt-3" data-testid="resend-domain-panel">
       <p className="text-muted-foreground text-xs">
-        Les emails partent de <span className="font-mono">{defaultSender}</span> sauf expéditeur
-        personnalisé. Resend doit vérifier le domaine{" "}
-        <span className="font-mono">{techDomain}</span> (enregistrements SPF et DKIM) : le bouton le
-        déclare chez Resend et écrit les enregistrements dans LiveDNS quand Gandi est configuré.
+        Les emails partent de <span className="font-mono">{defaultSender}</span>, sauf si vous
+        indiquez un autre expéditeur. Pour qu'ils n'arrivent pas en spam, Resend doit valider le
+        domaine <span className="font-mono">{techDomain}</span>. Le bouton « Configurer le domaine
+        d'envoi » le déclare chez Resend et fait les réglages du domaine (SPF et DKIM) tout seul si
+        Gandi est connecté.
       </p>
       {domain && (
         <div className="flex flex-col gap-2 text-sm">
@@ -73,8 +74,8 @@ export function ResendDomainPanel({
             <>
               <p className="text-muted-foreground text-xs">
                 {domain.dnsWritten
-                  ? "Enregistrements écrits dans LiveDNS. La vérification peut prendre quelques minutes : relancez le bouton pour actualiser l'état."
-                  : "Gandi n'est pas configuré : créez ces enregistrements dans la zone DNS du domaine technique."}
+                  ? "Réglages du domaine faits chez Gandi. La validation peut prendre quelques minutes : cliquez à nouveau sur le bouton pour actualiser."
+                  : "Gandi n'est pas connecté : ajoutez ces lignes (enregistrements DNS) dans les réglages du domaine technique, chez son fournisseur."}
               </p>
               <Table>
                 <TableHeader>

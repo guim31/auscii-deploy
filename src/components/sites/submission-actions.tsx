@@ -15,7 +15,7 @@ export function ResendSubmissionButton({ submissionId }: { submissionId: string 
     startTransition(async () => {
       const res = await resendSubmissionAction(submissionId);
       if (!res.ok) return void toast.error(res.error);
-      toast.success("Message remis en file d'envoi");
+      toast.success("Le message va être renvoyé par email");
       setTimeout(() => router.refresh(), 1500);
     });
   }

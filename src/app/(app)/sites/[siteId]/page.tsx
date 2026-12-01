@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FeeInput } from "@/components/finances/fee-input";
 import { notFound } from "next/navigation";
 import {
   ExternalLinkIcon,
@@ -8,6 +9,7 @@ import {
   UploadIcon,
   ShieldCheckIcon,
   GitBranchIcon,
+  WalletIcon,
 } from "lucide-react";
 import { requireUser } from "@/server/session";
 import { getSiteDetail } from "@/server/sites";
@@ -95,7 +97,7 @@ export default async function SitePage({
                   target="_blank"
                   rel="noreferrer"
                 >
-                  <LockIcon /> Préproduction
+                  <LockIcon /> Aperçu privé
                 </a>
               </Button>
             )}
@@ -113,48 +115,48 @@ export default async function SitePage({
           <CardHeader className="px-4">
             <CardDescription>État</CardDescription>
           </CardHeader>
-          <CardContent className="px-4">
+          <CardContent className="flex flex-col gap-1.5 px-4">
             <SiteStatusBadge status={site.status} />
+            <span className="text-muted-foreground flex items-center gap-1 text-xs">
+              <ServerIcon className="size-3" />
+              {site.server ? `Hébergé sur ${site.server.name}` : "Serveur pas encore attribué"}
+            </span>
           </CardContent>
         </Card>
         <Card className="gap-1 py-4">
           <CardHeader className="px-4">
             <CardDescription className="flex items-center gap-1">
-              <ServerIcon className="size-3.5" /> Serveur
+              <WalletIcon className="size-3.5" /> Abonnement du client
             </CardDescription>
           </CardHeader>
-          <CardContent className="px-4 text-sm">
-            {site.server ? (
-              <>
-                <div className="font-medium">{site.server.name}</div>
-                <div className="text-muted-foreground text-xs">
-                  {site.server.ip ?? "—"} · {site.server.offer}
-                </div>
-              </>
-            ) : (
-              "—"
-            )}
+          <CardContent className="flex flex-col gap-1.5 px-4 text-sm">
+            <FeeInput siteId={site.id} fee={site.monthlyFee} />
+            <Link href="/finances" className="text-muted-foreground text-xs hover:underline">
+              Voir les finances
+            </Link>
           </CardContent>
         </Card>
         <Card className="gap-1 py-4">
           <CardHeader className="px-4">
             <CardDescription className="flex items-center gap-1">
-              <ShieldCheckIcon className="size-3.5" /> HTTPS
+              <ShieldCheckIcon className="size-3.5" /> Connexion sécurisée
             </CardDescription>
           </CardHeader>
           <CardContent className="px-4 text-sm">
             {ssl?.ok ? (
               <>
-                <div className="font-medium">{ssl.issuer ?? "Valide"}</div>
+                <div className="font-medium">Sécurisé</div>
                 <div
                   className={`text-xs ${days !== null && days < 14 ? "text-destructive" : "text-muted-foreground"}`}
                 >
-                  expire le {formatDate(ssl.expiresAt)}
+                  {days !== null && days < 14
+                    ? `expire le ${formatDate(ssl.expiresAt)}, renouvellement à vérifier`
+                    : `renouvelé automatiquement jusqu'au ${formatDate(ssl.expiresAt)}`}
                 </div>
               </>
             ) : (
               <span className="text-muted-foreground">
-                {ssl ? (ssl.error ?? "Indisponible") : "Pas encore vérifié"}
+                {ssl ? "Problème détecté, voir les détails techniques" : "Pas encore vérifiée"}
               </span>
             )}
           </CardContent>
@@ -162,35 +164,59 @@ export default async function SitePage({
         <Card className="gap-1 py-4">
           <CardHeader className="px-4">
             <CardDescription className="flex items-center gap-1">
-              <GitBranchIcon className="size-3.5" /> Dépôt
+              <GitBranchIcon className="size-3.5" /> Sauvegarde
             </CardDescription>
           </CardHeader>
           <CardContent className="px-4 text-sm">
             {site.gitRepo ? (
               <>
-                {site.isDemo ? (
-                  <div className="font-medium">{site.gitRepo}</div>
-                ) : (
+                <div className="font-medium">Sur GitHub</div>
+                {!site.isDemo && (
                   <a
                     href={`https://github.com/${site.gitRepo}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="font-medium hover:underline"
+                    className="text-muted-foreground text-xs hover:underline"
                   >
-                    {site.gitRepo}
+                    Voir sur GitHub
                   </a>
                 )}
-                <div className="text-muted-foreground text-xs">
-                  {site.releases.find((r) => r.id === site.liveReleaseId)?.gitTag ??
-                    "staging → production"}
-                </div>
               </>
             ) : (
-              <span className="text-muted-foreground">Versionnement local</span>
+              <span className="text-muted-foreground">Dans l'outil uniquement</span>
             )}
           </CardContent>
         </Card>
       </div>
+
+      {(site.server || ssl || site.gitRepo) && (
+        <details className="text-muted-foreground mb-6 text-sm">
+          <summary className="cursor-pointer">Détails techniques</summary>
+          <ul className="mt-2 flex flex-col gap-1 text-xs">
+            {site.server && (
+              <li>
+                Serveur : {site.server.name} · IP {site.server.ip ?? "inconnue"} · offre{" "}
+                {site.server.offer}
+              </li>
+            )}
+            {ssl?.ok && (
+              <li>
+                Certificat HTTPS : {ssl.issuer ?? "émetteur inconnu"}, expire le{" "}
+                {formatDate(ssl.expiresAt)}
+              </li>
+            )}
+            {ssl && !ssl.ok && <li>Certificat HTTPS : {ssl.error ?? "indisponible"}</li>}
+            {site.gitRepo && <li>Dépôt GitHub : {site.gitRepo} (branches staging → production)</li>}
+            {site.releases
+              .filter((r) => r.gitTag)
+              .map((r) => (
+                <li key={r.id}>
+                  Version {r.version} : tag {r.gitTag}
+                </li>
+              ))}
+          </ul>
+        </details>
+      )}
 
       {dnsRecords && (
         <div className="mb-6">
@@ -232,8 +258,8 @@ export default async function SitePage({
             <CardHeader>
               <CardTitle className="text-base">Versions</CardTitle>
               <CardDescription>
-                Chaque dépôt de .zip crée une version. La version en ligne peut être remplacée par
-                une précédente en un clic.
+                Chaque dossier du site (.zip) déposé crée une nouvelle version. Vous pouvez remettre
+                en ligne une version précédente en un clic.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -250,21 +276,16 @@ export default async function SitePage({
                 <TableBody>
                   {site.releases.map((r) => (
                     <TableRow key={r.id}>
-                      <TableCell className="font-medium">
-                        v{r.version}
-                        {r.gitTag && (
-                          <span className="text-muted-foreground ml-2 text-xs">{r.gitTag}</span>
-                        )}
-                      </TableCell>
-                      <TableCell>{formatDateTime(r.createdAt)}</TableCell>
-                      <TableCell>
+                      <TableCell className="font-medium">v{r.version}</TableCell>
+                      <TableCell className="whitespace-nowrap">{formatDate(r.createdAt)}</TableCell>
+                      <TableCell className="text-muted-foreground whitespace-nowrap">
                         {formatBytes(r.sizeBytes)} · {r.fileCount} fichiers
                       </TableCell>
                       <TableCell>
                         <div className="flex gap-1">
                           {site.liveReleaseId === r.id && <Badge variant="success">En ligne</Badge>}
                           {site.stagingReleaseId === r.id && (
-                            <Badge variant="warning">Préprod</Badge>
+                            <Badge variant="warning">Aperçu privé</Badge>
                           )}
                         </div>
                       </TableCell>
@@ -307,14 +328,14 @@ export default async function SitePage({
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Historique des déploiements</CardTitle>
+              <CardTitle className="text-base">Historique des mises en ligne</CardTitle>
             </CardHeader>
             <CardContent>
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Date</TableHead>
-                    <TableHead>Type</TableHead>
+                    <TableHead>Opération</TableHead>
                     <TableHead>Version</TableHead>
                     <TableHead>Résultat</TableHead>
                   </TableRow>
@@ -358,8 +379,8 @@ export default async function SitePage({
             </CardTitle>
             <CardDescription>
               {site.formsEmail
-                ? `Transmis à ${site.formsEmail}`
-                : "Aucune adresse de réception configurée"}
+                ? `Envoyés par email à ${site.formsEmail}`
+                : "Aucune adresse email de réception. Les messages restent consultables ici."}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
@@ -376,10 +397,10 @@ export default async function SitePage({
                       {p.email && p.nom ? ` · ${p.email}` : ""}
                     </span>
                     <span className="flex items-center gap-2">
-                      {s.env === "preview" && <Badge variant="outline">préprod</Badge>}
+                      {s.env === "preview" && <Badge variant="outline">aperçu privé</Badge>}
                       {!s.emailedAt && (
                         <Badge variant="destructive" data-testid="submission-unsent">
-                          non transmis
+                          non envoyé
                         </Badge>
                       )}
                       {formatDateTime(s.createdAt)}

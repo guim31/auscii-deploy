@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils";
 
 const STEPS = [
   { n: 1, label: "Domaine" },
-  { n: 2, label: "Provisioning" },
-  { n: 3, label: "Site" },
+  { n: 2, label: "Préparation" },
+  { n: 3, label: "Fichiers du site" },
   { n: 4, label: "Mise en ligne" },
 ];
 

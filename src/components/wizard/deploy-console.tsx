@@ -118,7 +118,7 @@ export function DeployConsole({
           <span className="size-2 rounded-full bg-red-500/80" />
           <span className="size-2 rounded-full bg-amber-500/80" />
           <span className="size-2 rounded-full bg-emerald-500/80" />
-          <span className="ml-2">journal du déploiement</span>
+          <span className="ml-2">suivi en direct</span>
           <span className="ml-auto uppercase">
             {state.status === "running"
               ? "en cours"
@@ -130,7 +130,7 @@ export function DeployConsole({
           </span>
         </div>
         <div className="max-h-80 flex-1 overflow-y-auto p-3">
-          {logs.length === 0 && <div className="text-slate-500">En attente du worker…</div>}
+          {logs.length === 0 && <div className="text-slate-500">En attente de démarrage…</div>}
           {logs.map((log) => (
             <div key={log.id} className={cn("whitespace-pre-wrap", LEVEL[log.level])}>
               <span className="text-slate-600">

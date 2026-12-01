@@ -5,6 +5,8 @@ import { Readable } from "node:stream";
 import { NextResponse } from "next/server";
 import { apiUser, isResponse } from "@/server/api-auth";
 import { releaseDir } from "@/server/releases/paths";
+import { env } from "@/server/env";
+import { readPreviewToken } from "@/server/preview-url";
 
 export const dynamic = "force-dynamic";
 
@@ -66,10 +68,15 @@ export async function GET(
   request: Request,
   ctx: { params: Promise<{ releaseId: string; path?: string[] }> },
 ) {
-  const user = await apiUser(request);
-  if (isResponse(user)) return user;
-  const { releaseId, path: segments = [] } = await ctx.params;
-  if (!/^[a-z0-9]+$/i.test(releaseId)) return new NextResponse("Not found", { status: 404 });
+  const { releaseId: segment, path: segments = [] } = await ctx.params;
+  const token = readPreviewToken(segment, env().APP_ENCRYPTION_KEY);
+  if (token.kind === "invalid") return new NextResponse("Not found", { status: 404 });
+  // Signed URLs carry their own authorisation (see preview-url.ts); plain ids need a session.
+  if (token.kind === "plain") {
+    const user = await apiUser(request);
+    if (isResponse(user)) return user;
+  }
+  const { releaseId } = token;
   const root = releaseDir(releaseId);
   const file = await resolveFile(root, segments);
   if (!file) {

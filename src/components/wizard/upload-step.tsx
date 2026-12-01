@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 export type ReleaseView = {
   id: string;
   version: number;
+  previewPath: string;
   createdAt: string;
   sizeBytes: number;
   fileCount: number;
@@ -106,7 +107,7 @@ export function UploadStep({
   const upload = useCallback(
     (file: File) => {
       if (!/\.zip$/i.test(file.name)) {
-        toast.error("Déposez une archive .zip");
+        toast.error("Choisissez le dossier du site au format .zip.");
         return;
       }
       setUploading(true);
@@ -119,21 +120,27 @@ export function UploadStep({
         e.lengthComputable && setProgress(Math.round((e.loaded / e.total) * 100));
       xhr.onload = () => {
         setUploading(false);
-        let body: { error?: string; releaseId?: string; version?: number; analysis?: Analysis } =
-          {};
+        let body: {
+          error?: string;
+          releaseId?: string;
+          version?: number;
+          previewPath?: string;
+          analysis?: Analysis;
+        } = {};
         try {
           body = JSON.parse(xhr.responseText);
         } catch {
           /* ignore */
         }
-        if (xhr.status >= 400 || !body.releaseId) {
-          toast.error(body.error ?? "Échec de l'envoi");
+        if (xhr.status >= 400 || !body.releaseId || !body.previewPath) {
+          toast.error(body.error ?? "L'envoi n'a pas abouti. Réessayez.");
           return;
         }
         toast.success(`Version ${body.version} reçue`);
         setCurrent({
           id: body.releaseId,
           version: body.version!,
+          previewPath: body.previewPath,
           createdAt: new Date().toISOString(),
           sizeBytes: body.analysis?.sizeBytes ?? 0,
           fileCount: body.analysis?.fileCount ?? 0,
@@ -143,7 +150,7 @@ export function UploadStep({
       };
       xhr.onerror = () => {
         setUploading(false);
-        toast.error("Échec de l'envoi");
+        toast.error("L'envoi n'a pas abouti. Vérifiez votre connexion puis réessayez.");
       };
       xhr.send(form);
     },
@@ -159,7 +166,7 @@ export function UploadStep({
     const res = await retryAiReportAction(current.id);
     setRetrying(false);
     if (!res.ok) return void toast.error(res.error);
-    toast.success("Nouvelle analyse demandée");
+    toast.success("Nouvelle relecture demandée");
     setFetchedReports((prev) => {
       const next = { ...prev };
       delete next[current.id];
@@ -185,8 +192,8 @@ export function UploadStep({
         <CardHeader>
           <CardTitle>Déposer le site</CardTitle>
           <CardDescription>
-            Le dossier du site créé avec Claude Code, compressé en .zip (50 Mo max). L'archive est
-            vérifiée puis prévisualisée ici avant toute mise en ligne.
+            Le dossier du site préparé avec Claude Code, compressé au format .zip (50 Mo maximum).
+            Il est vérifié puis affiché ici, avant toute mise en ligne.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -226,10 +233,12 @@ export function UploadStep({
               <UploadCloudIcon className="text-muted-foreground size-8" />
             )}
             <div className="font-medium">
-              {uploading ? `Envoi… ${progress} %` : "Glissez le .zip ici, ou cliquez pour choisir"}
+              {uploading
+                ? `Envoi… ${progress} %`
+                : "Glissez le dossier du site (.zip) ici, ou cliquez pour le choisir"}
             </div>
             <div className="text-muted-foreground text-xs">
-              index.html à la racine, ou dans un dossier unique
+              La page d'accueil (index.html) doit être à la racine du .zip, ou dans un seul dossier
             </div>
           </div>
         </CardContent>
@@ -243,19 +252,19 @@ export function UploadStep({
                 <CardTitle className="flex items-center gap-2 text-base">
                   <FileArchiveIcon className="size-4" /> Version {current.version}
                   <Badge variant={analysis.ok ? "success" : "destructive"}>
-                    {analysis.ok ? "Archive valide" : "Archive incomplète"}
+                    {analysis.ok ? "Site complet" : "Site incomplet"}
                   </Badge>
                 </CardTitle>
                 <CardDescription>
-                  {analysis.fileCount} fichiers · {formatBytes(analysis.sizeBytes)} ·{" "}
-                  {analysis.pages.length} page(s) HTML · reçue {formatDateTime(current.createdAt)}
+                  {analysis.pages.length} page(s) · {analysis.fileCount} fichiers ·{" "}
+                  {formatBytes(analysis.sizeBytes)} · reçue le {formatDateTime(current.createdAt)}
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <ul className="flex flex-col gap-1.5 text-sm" data-testid="analysis-issues">
                   {analysis.issues.length === 0 && (
                     <li className="flex items-center gap-2">
-                      <IssueIcon level="ok" /> Aucun point d'attention.
+                      <IssueIcon level="ok" /> Aucun problème détecté.
                     </li>
                   )}
                   {analysis.issues.map((issue, i) => (
@@ -265,6 +274,12 @@ export function UploadStep({
                     </li>
                   ))}
                 </ul>
+                {!analysis.ok && (
+                  <p className="text-destructive mt-3 text-sm">
+                    Corrigez les points en rouge dans le dossier du site, puis déposez-le à nouveau
+                    pour continuer.
+                  </p>
+                )}
                 {unwiredForms > 0 && (
                   <Button
                     variant="outline"
@@ -274,13 +289,13 @@ export function UploadStep({
                     disabled={fixing}
                     data-testid="fix-forms"
                   >
-                    {fixing ? <Loader2Icon className="animate-spin" /> : <WrenchIcon />} Corriger
-                    les formulaires ({unwiredForms})
+                    {fixing ? <Loader2Icon className="animate-spin" /> : <WrenchIcon />} Réparer les
+                    formulaires de contact ({unwiredForms})
                   </Button>
                 )}
                 {analysis.brokenLinks.length > 0 && (
                   <details className="text-muted-foreground mt-3 text-xs">
-                    <summary className="cursor-pointer">Liens cassés</summary>
+                    <summary className="cursor-pointer">Voir les liens cassés</summary>
                     <ul className="mt-1 list-disc pl-5">
                       {analysis.brokenLinks.slice(0, 20).map((b, i) => (
                         <li key={i}>
@@ -296,21 +311,23 @@ export function UploadStep({
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <SparklesIcon className="size-4" /> Rapport Claude
+                  <SparklesIcon className="size-4" /> Relecture automatique
                 </CardTitle>
                 <CardDescription>
-                  {aiReport
-                    ? aiReport.generatedBy
-                    : "Analyse en cours, vous pouvez continuer sans attendre."}
+                  {!aiReport
+                    ? "Relecture en cours. Vous pouvez continuer sans attendre."
+                    : aiReportRetryable(aiReport.generatedBy)
+                      ? "La relecture n'a pas pu être faite."
+                      : "Conseils sur le référencement, l'accessibilité et les textes du site."}
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 {aiReport ? (
                   <>
                     <p className="text-sm">{aiReport.summary}</p>
-                    <FindingList title="SEO" items={aiReport.seo} />
+                    <FindingList title="Référencement (Google)" items={aiReport.seo} />
                     <FindingList title="Accessibilité" items={aiReport.accessibility} />
-                    <FindingList title="Contenu" items={aiReport.content} />
+                    <FindingList title="Textes" items={aiReport.content} />
                     {aiReportRetryable(aiReport.generatedBy) && (
                       <Button
                         variant="outline"
@@ -321,9 +338,13 @@ export function UploadStep({
                         data-testid="retry-ai-report"
                       >
                         {retrying ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}{" "}
-                        Relancer l'analyse
+                        Relancer la relecture
                       </Button>
                     )}
+                    <details className="text-muted-foreground text-sm">
+                      <summary className="cursor-pointer">Détails techniques</summary>
+                      <p className="mt-1 text-xs">Produit par : {aiReport.generatedBy}</p>
+                    </details>
                   </>
                 ) : (
                   <div className="text-muted-foreground flex items-center gap-2 text-sm">
@@ -336,9 +357,9 @@ export function UploadStep({
 
           <Card className="gap-0 overflow-hidden py-0">
             <div className="flex items-center justify-between border-b px-4 py-2 text-sm">
-              <span className="font-medium">Prévisualisation</span>
+              <span className="font-medium">Aperçu</span>
               <a
-                href={`/api/preview/${current.id}/`}
+                href={current.previewPath}
                 target="_blank"
                 rel="noreferrer"
                 className="text-primary text-xs hover:underline"
@@ -348,8 +369,8 @@ export function UploadStep({
             </div>
             <iframe
               key={previewKey}
-              src={`/api/preview/${current.id}/`}
-              title="Prévisualisation du site"
+              src={current.previewPath}
+              title="Aperçu du site"
               className="h-[560px] w-full bg-white"
               sandbox="allow-scripts allow-forms"
               data-testid="preview-frame"
@@ -371,7 +392,7 @@ export function UploadStep({
                   className="mr-2 underline"
                   onClick={() => setCurrent(r)}
                 >
-                  v{r.version}
+                  version {r.version}
                 </button>
               ))}
           </div>

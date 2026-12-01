@@ -31,6 +31,7 @@ export type DeploymentView = { id: string; state: ConsoleState; logs: ConsoleLog
 export function LaunchStep({
   siteId,
   releaseId,
+  releasePreviewPath,
   version,
   domain,
   previewUrl,
@@ -43,6 +44,7 @@ export function LaunchStep({
 }: {
   siteId: string;
   releaseId: string;
+  releasePreviewPath: string;
   version: number;
   domain: string;
   previewUrl: string;
@@ -88,7 +90,7 @@ export function LaunchStep({
   }
 
   function copy(text: string) {
-    navigator.clipboard.writeText(text).then(() => toast.success("Lien copié"));
+    navigator.clipboard.writeText(text).then(() => toast.success("Lien d'aperçu privé copié"));
   }
 
   return (
@@ -96,12 +98,12 @@ export function LaunchStep({
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <LockIcon className="size-4" /> 1. Préproduction
+            <LockIcon className="size-4" /> 1. Aperçu privé
             {stagingOk && <CheckCircle2Icon className="text-success size-4" />}
           </CardTitle>
           <CardDescription>
-            Version {version} déployée sur une adresse temporaire protégée, pour relecture interne
-            et validation par le client.
+            La version {version} est publiée à une adresse privée, pour la relire en interne et la
+            faire valider par le client.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -115,8 +117,8 @@ export function LaunchStep({
               onFinished={(s) => {
                 if (s === "succeeded") {
                   setStagingOk(true);
-                  toast.success("Préproduction en ligne");
-                } else toast.error("La préproduction a échoué");
+                  toast.success("Aperçu privé prêt");
+                } else toast.error("L'aperçu privé n'a pas pu être préparé");
                 router.refresh();
               }}
             />
@@ -128,18 +130,18 @@ export function LaunchStep({
             >
               <span className="font-medium">{previewUrl}</span>
               <Button size="sm" variant="outline" onClick={() => copy(previewSecretUrl)}>
-                <CopyIcon /> Copier le lien secret
+                <CopyIcon /> Copier le lien d'aperçu privé
               </Button>
               {demo ? (
                 <Button size="sm" variant="ghost" asChild>
-                  <a href={`/api/preview/${releaseId}/`} target="_blank" rel="noreferrer">
+                  <a href={releasePreviewPath} target="_blank" rel="noreferrer">
                     <ExternalLinkIcon /> Aperçu local (démo)
                   </a>
                 </Button>
               ) : (
                 <Button size="sm" variant="ghost" asChild>
                   <a href={previewSecretUrl} target="_blank" rel="noreferrer">
-                    <ExternalLinkIcon /> Ouvrir
+                    <ExternalLinkIcon /> Ouvrir l'aperçu
                   </a>
                 </Button>
               )}
@@ -150,7 +152,7 @@ export function LaunchStep({
                 disabled={pending}
                 className="ml-auto"
               >
-                Redéployer
+                Republier l'aperçu
               </Button>
             </div>
           ) : (
@@ -161,8 +163,8 @@ export function LaunchStep({
                 disabled={pending || stagingDeployment?.state.status === "running"}
                 data-testid="deploy-staging"
               >
-                {pending ? <Loader2Icon className="animate-spin" /> : <LockIcon />} Déployer en
-                préproduction
+                {pending ? <Loader2Icon className="animate-spin" /> : <LockIcon />} Créer l'aperçu
+                privé
               </Button>
             </div>
           )}
@@ -172,12 +174,12 @@ export function LaunchStep({
       <Card className={!stagingOk ? "opacity-60" : ""}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <GlobeIcon className="size-4" /> 2. Production
+            <GlobeIcon className="size-4" /> 2. Mise en ligne
             {liveOk && <CheckCircle2Icon className="text-success size-4" />}
           </CardTitle>
           <CardDescription>
-            Fusion de staging vers production, publication sur {domain} et certificat HTTPS. Le site
-            apparaît ensuite sur le tableau de bord.
+            Le site est publié sur {domain}, avec une connexion sécurisée (cadenas). Il apparaît
+            ensuite sur le tableau de bord.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -192,7 +194,7 @@ export function LaunchStep({
                 if (s === "succeeded") {
                   setLiveOk(true);
                   toast.success(`${domain} est en ligne`);
-                } else toast.error("La mise en production a échoué");
+                } else toast.error("La mise en ligne a échoué");
                 router.refresh();
               }}
             />
@@ -209,7 +211,7 @@ export function LaunchStep({
                 disabled={!stagingOk || pending || promoteDeployment?.state.status === "running"}
                 data-testid="publish"
               >
-                <RocketIcon /> Publier en production
+                <RocketIcon /> Mettre en ligne
               </Button>
             )}
           </div>
@@ -219,9 +221,9 @@ export function LaunchStep({
       <Dialog open={confirm} onOpenChange={setConfirm}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Publier {domain} ?</DialogTitle>
+            <DialogTitle>Mettre {domain} en ligne ?</DialogTitle>
             <DialogDescription>
-              La version {version}, actuellement en préproduction, sera mise en ligne sur {domain}{" "}
+              La version {version}, visible dans l'aperçu privé, sera publiée pour tous sur {domain}{" "}
               et www.{domain}. Vous pourrez revenir à la version précédente à tout moment depuis la
               page du site.
             </DialogDescription>
@@ -231,7 +233,7 @@ export function LaunchStep({
               Annuler
             </Button>
             <Button onClick={publish} data-testid="confirm-publish">
-              <RocketIcon /> Publier
+              <RocketIcon /> Mettre en ligne
             </Button>
           </DialogFooter>
         </DialogContent>

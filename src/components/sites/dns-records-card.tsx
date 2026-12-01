@@ -16,18 +16,19 @@ export function DnsRecordsCard({ records }: { records: ExpectedRecord[] }) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <GlobeIcon className="size-4" /> DNS à créer manuellement
+          <GlobeIcon className="size-4" /> Réglages du domaine à faire
         </CardTitle>
         <CardDescription>
-          Gandi n'est pas encore configuré : créez ces enregistrements chez le registrar du domaine.
-          Le HTTPS est émis automatiquement dès que le nom pointe vers le serveur.
+          La connexion à Gandi n'est pas encore réglée. Ajoutez ces lignes (enregistrements DNS)
+          dans l'espace client du fournisseur du nom de domaine. La connexion sécurisée s'active
+          toute seule dès que le domaine mène au serveur.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Zone</TableHead>
+              <TableHead>Domaine</TableHead>
               <TableHead>Nom</TableHead>
               <TableHead>Type</TableHead>
               <TableHead>Valeur</TableHead>

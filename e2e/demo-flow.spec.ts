@@ -44,17 +44,17 @@ test.describe.configure({ mode: "serial" });
 
 test("login shows the dashboard with demo sites", async ({ page }) => {
   await login(page);
-  await expect(page.getByRole("heading", { name: "Sites en production" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sites clients" })).toBeVisible();
   await expect(page.getByText("Mode démo")).toBeVisible();
   await expect(page.getByText("Boulangerie Dupont")).toBeVisible();
   await page.getByRole("button", { name: "Voir" }).first().click();
-  await expect(page.getByTitle(/Aperçu de/)).toBeVisible();
+  await expect(page.getByRole("dialog").getByTitle(/Aperçu de/)).toBeVisible();
 });
 
 test("full wizard: domain, provisioning, upload, staging, production", async ({ page }) => {
   test.setTimeout(240_000);
   await login(page);
-  await page.getByRole("link", { name: "Déployer un nouveau site" }).first().click();
+  await page.getByRole("link", { name: "Mettre en ligne un site" }).first().click();
   await page.getByLabel("Nom du client").fill("Fleuriste Rose");
   await page.getByRole("button", { name: "Commencer" }).click();
   await expect(page).toHaveURL(/step-1/);
@@ -85,7 +85,7 @@ test("full wizard: domain, provisioning, upload, staging, production", async ({ 
   await expect(page).toHaveURL(/step-3/);
   const zip = await makeZip();
   await page.getByTestId("zip-input").setInputFiles(zip);
-  await expect(page.getByText("Archive valide")).toBeVisible();
+  await expect(page.getByText("Site complet")).toBeVisible();
   await expect(page.getByTestId("preview-frame")).toBeVisible();
   const frame = page.frameLocator('[data-testid="preview-frame"]');
   await expect(frame.getByRole("heading", { name: "Fleuriste Rose" })).toBeVisible();
@@ -118,7 +118,7 @@ test("site page lists versions and messages", async ({ page }) => {
   await login(page);
   await page.getByRole("link", { name: "Boulangerie Dupont" }).click();
   await expect(page.getByRole("heading", { name: "Boulangerie Dupont" })).toBeVisible();
-  await expect(page.getByText("Historique des déploiements")).toBeVisible();
+  await expect(page.getByText("Historique des mises en ligne")).toBeVisible();
   await expect(page.getByText("Claire Bernard")).toBeVisible();
   await expect(page.getByTestId("rollback-1")).toBeVisible();
 });
@@ -136,7 +136,7 @@ test("an untransmitted message can be sent again", async ({ page }) => {
   await expect(page.getByText("Léa Fontaine")).toBeVisible();
   await expect(page.getByTestId("submission-unsent")).toBeVisible();
   await page.getByTestId("resend-submission").click();
-  await expect(page.getByText("Message remis en file d'envoi")).toBeVisible();
+  await expect(page.getByText("Le message va être renvoyé par email")).toBeVisible();
   // The worker sends it through the mock provider within a few seconds.
   await expect
     .poll(
@@ -158,7 +158,7 @@ test("the health endpoint answers without a session", async ({ request }) => {
 
 test("settings pages are reachable for the admin", async ({ page }) => {
   await login(page);
-  await page.goto("/settings/servers");
+  await page.goto("/servers");
   await expect(page.getByText("demo-01")).toBeVisible();
   await page.goto("/settings/integrations");
   await expect(page.getByLabel("Personal Access Token")).toBeVisible();
@@ -178,7 +178,7 @@ test("SSH keys and manual server registration (demo)", async ({ page }) => {
   await expect(page.getByText("Clé prête")).toBeVisible();
   await expect(page.getByText(/^ssh-ed25519 /)).toBeVisible();
 
-  await page.goto("/settings/servers");
+  await page.goto("/servers");
   await page.getByTestId("add-server").click();
   await expect(page.getByText("PILOT_KEY='ssh-ed25519")).toBeVisible();
   const name = `manuel-${Date.now().toString(36)}`;
@@ -186,7 +186,7 @@ test("SSH keys and manual server registration (demo)", async ({ page }) => {
   await page.getByLabel("Adresse IP").fill("203.0.113.10");
   await page.getByTestId("add-server-submit").click();
   await expect(page.getByText(name)).toBeVisible();
-  await expect(page.locator("div", { hasText: name }).getByText("Prêt").first()).toBeVisible({
+  await expect(page.locator("div", { hasText: name }).getByText("En service").first()).toBeVisible({
     timeout: 30_000,
   });
 

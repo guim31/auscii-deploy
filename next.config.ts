@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // Release previews are served under /api/preview/<id>/ and rely on the trailing
+  // slash so that relative links (style.css, images/…) resolve inside the release.
+  skipTrailingSlashRedirect: true,
   serverExternalPackages: ["pg-boss", "yauzl", "@prisma/client", "ssh2", "tar", "playwright-core"],
   experimental: {
     serverActions: { bodySizeLimit: "2mb" },

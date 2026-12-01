@@ -30,7 +30,7 @@ export function ProvisionView({
       const res = await retryDeploymentAction(deploymentId);
       if (!res.ok) toast.error(res.error);
       else {
-        toast.success("Reprise du provisioning");
+        toast.success("Préparation relancée");
         router.refresh();
       }
     });
@@ -39,10 +39,10 @@ export function ProvisionView({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Préparation de l'infrastructure</CardTitle>
+        <CardTitle>Préparation du site</CardTitle>
         <CardDescription>
-          Serveur, nom de domaine, DNS, dépôt GitHub et configuration du serveur web. Chaque étape
-          est reprise automatiquement en cas d'incident.
+          Réservation du serveur et du nom de domaine, réglages du domaine, création de la
+          sauvegarde sur GitHub. En cas d'incident, la préparation reprend là où elle s'est arrêtée.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

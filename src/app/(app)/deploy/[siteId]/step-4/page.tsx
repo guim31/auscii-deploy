@@ -5,6 +5,7 @@ import { getSettings, previewHostFor } from "@/server/settings";
 import { LaunchStep, type DeploymentView } from "@/components/wizard/launch-step";
 import type { StepState } from "@/server/jobs/pipeline";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { previewPath } from "@/server/preview";
 import { TriangleAlertIcon } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -61,9 +62,9 @@ export default async function Step4Page({
     return (
       <Alert variant="warning">
         <TriangleAlertIcon />
-        <AlertTitle>Infrastructure incomplète</AlertTitle>
+        <AlertTitle>Préparation non terminée</AlertTitle>
         <AlertDescription>
-          Terminez d'abord l'étape 2 (provisioning) avant de mettre le site en ligne.
+          Terminez d'abord l'étape 2 (Préparation) avant de mettre le site en ligne.
         </AlertDescription>
       </Alert>
     );
@@ -86,6 +87,7 @@ export default async function Step4Page({
     <LaunchStep
       siteId={siteId}
       releaseId={release.id}
+      releasePreviewPath={previewPath(release.id)}
       version={release.version}
       domain={site.domain}
       previewUrl={`https://${previewHost}`}

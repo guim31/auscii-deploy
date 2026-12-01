@@ -107,7 +107,7 @@ export function DomainStep({
         setError(res.error);
         return;
       }
-      toast.success("Provisioning lancé");
+      toast.success("Préparation lancée");
       router.push(`/deploy/${siteId}/step-2`);
     });
   }
@@ -116,21 +116,22 @@ export function DomainStep({
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <Card>
         <CardHeader>
-          <CardTitle>Domaine et coordonnées</CardTitle>
+          <CardTitle>Nom de domaine et contact</CardTitle>
           <CardDescription>
-            Le domaine est vérifié en direct chez Gandi. L'adresse email recevra les messages du
-            formulaire de contact.
+            Nous vérifions en direct que le nom de domaine est libre. L'adresse email recevra les
+            messages envoyés depuis le formulaire de contact du site.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
           {!gandiConfigured && (
             <Alert variant="info">
               <AlertTriangleIcon />
-              <AlertTitle>Gandi n'est pas configuré</AlertTitle>
+              <AlertTitle>Achat de nom de domaine indisponible</AlertTitle>
               <AlertDescription>
-                Indiquez un domaine que vous possédez déjà. Les enregistrements DNS à créer seront
-                affichés sur la page du site après le provisioning. L'achat automatique arrive avec
-                l'intégration Gandi.
+                La connexion à Gandi, le service qui vend les noms de domaine, n'est pas encore
+                réglée. Indiquez un domaine que le client ou l'agence possède déjà. Les réglages du
+                domaine à faire seront indiqués sur la page du site, une fois la préparation
+                terminée.
               </AlertDescription>
             </Alert>
           )}
@@ -206,7 +207,7 @@ export function DomainStep({
                     }}
                     className="hover:bg-accent rounded-full border px-2.5 py-1 disabled:opacity-40"
                   >
-                    {s.fqdn} {s.available ? `· ${formatEuro(s.price)}` : "· pris"}
+                    {s.fqdn} {s.available ? `· ${formatEuro(s.price)}` : "· déjà pris"}
                   </button>
                 ))}
               </div>
@@ -218,7 +219,8 @@ export function DomainStep({
                 onChange={(e) => setOwned(e.target.checked)}
                 className="size-4"
               />
-              Ce domaine est déjà dans le compte Gandi de l'agence (pas d'achat, DNS seulement)
+              L'agence possède déjà ce domaine chez Gandi (pas d'achat, seuls les réglages du
+              domaine seront faits)
             </label>
           </div>
 
@@ -233,7 +235,7 @@ export function DomainStep({
             />
             <p className="text-muted-foreground text-xs">
               Facultatif. Les messages envoyés depuis le site arrivent à cette adresse et restent
-              visibles dans l'outil.
+              consultables ici.
             </p>
           </div>
         </CardContent>
@@ -243,7 +245,7 @@ export function DomainStep({
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <ServerIcon className="size-4" /> Serveur
+              <ServerIcon className="size-4" /> Hébergement
             </CardTitle>
           </CardHeader>
           <CardContent className="text-sm">
@@ -255,8 +257,7 @@ export function DomainStep({
             ) : (
               <div className="flex flex-col gap-3">
                 <p>
-                  Aucun serveur n'a de place disponible. Un nouveau serveur{" "}
-                  <strong>{placement.offerId}</strong> sera commandé
+                  Les serveurs actuels sont pleins. Un nouveau serveur sera commandé chez Scaleway
                   {placement.offerPrice !== null && (
                     <>
                       {" "}
@@ -265,9 +266,13 @@ export function DomainStep({
                   )}
                   .
                 </p>
-                {placement.reasons.length > 0 && (
-                  <p className="text-muted-foreground text-xs">{placement.reasons.join(" · ")}</p>
-                )}
+                <details className="text-muted-foreground text-sm">
+                  <summary className="cursor-pointer">Détails techniques</summary>
+                  <p className="mt-1 text-xs">Offre : {placement.offerId}</p>
+                  {placement.reasons.length > 0 && (
+                    <p className="text-xs">{placement.reasons.join(" · ")}</p>
+                  )}
+                </details>
                 <label className="flex items-start gap-2">
                   <input
                     type="checkbox"
@@ -280,7 +285,7 @@ export function DomainStep({
                     Je confirme la commande de ce serveur
                     {!isAdmin && (
                       <span className="text-muted-foreground block text-xs">
-                        Réservé aux administrateurs
+                        Seul un administrateur peut confirmer
                       </span>
                     )}
                   </span>
@@ -300,8 +305,8 @@ export function DomainStep({
                 <>
                   <p>
                     <strong>{checked.fqdn}</strong> sera acheté chez Gandi pour{" "}
-                    <strong>{formatEuro(checked.price)}</strong> (première année, renouvellement
-                    annuel).
+                    <strong>{formatEuro(checked.price)}</strong> la première année, puis renouvelé
+                    chaque année.
                   </p>
                   <label className="flex items-start gap-2">
                     <input
@@ -316,7 +321,7 @@ export function DomainStep({
                       Je confirme cet achat
                       {!isAdmin && (
                         <span className="text-muted-foreground block text-xs">
-                          Réservé aux administrateurs
+                          Seul un administrateur peut confirmer
                         </span>
                       )}
                     </span>
@@ -346,7 +351,7 @@ export function DomainStep({
           data-testid="start-provisioning"
         >
           {submitting && <Loader2Icon className="animate-spin" />}
-          Lancer le provisioning
+          Lancer la préparation
         </Button>
       </div>
     </div>

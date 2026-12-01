@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CopyIcon, Loader2Icon, PlusIcon } from "lucide-react";
+import { CopyIcon, Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,10 +22,12 @@ export function AddServerDialog({
   script,
   sshReady,
   demo,
+  className,
 }: {
   script: string;
   sshReady: boolean;
   demo: boolean;
+  className?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -57,26 +59,31 @@ export function AddServerDialog({
 
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)} data-testid="add-server">
-        <PlusIcon /> Ajouter un serveur existant
-      </Button>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        data-testid="add-server"
+        className={className ?? "underline underline-offset-2"}
+      >
+        Déclarer un serveur loué à la main
+      </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent wide className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Ajouter un serveur existant</DialogTitle>
             <DialogDescription>
-              Un VPS Debian 12 que vous avez créé vous-même. Lancez d'abord le script d'installation
-              en root, puis renseignez le serveur ici : l'outil vérifie la connexion SSH et relève
-              ses métriques.
+              Réservé à l&apos;équipe technique. Pour un serveur Debian 12 loué à la main chez un
+              hébergeur : lancez d&apos;abord le script d&apos;installation, puis renseignez le
+              serveur ici. L&apos;outil vérifie qu&apos;il peut s&apos;y connecter.
             </DialogDescription>
           </DialogHeader>
 
           {!sshReady && !demo && (
             <Alert variant="warning">
-              <AlertTitle>Clé SSH du pilote absente</AlertTitle>
+              <AlertTitle>Clé d&apos;accès aux serveurs pas encore créée</AlertTitle>
               <AlertDescription>
-                Générez-la dans Intégrations &gt; SSH avant de lancer le script : elle y est
-                incluse.
+                Créez-la dans Paramètres, Services connectés, avant de lancer le script : il
+                l&apos;installe sur le serveur.
               </AlertDescription>
             </Alert>
           )}

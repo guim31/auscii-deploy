@@ -29,7 +29,7 @@ type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 function errorMessage(err: unknown): string {
   if (err instanceof ProviderNotConfiguredError) return err.message;
-  return err instanceof Error ? err.message : "Erreur inattendue";
+  return err instanceof Error ? err.message : "Une erreur inattendue s'est produite. Réessayez.";
 }
 
 export async function createSiteAction(formData: FormData): Promise<void> {
@@ -44,7 +44,8 @@ export async function createSiteAction(formData: FormData): Promise<void> {
 export async function checkDomainAction(
   input: string,
 ): Promise<Result<{ result: DomainAvailability; suggestions: DomainAvailability[] }>> {
-  if (!(await getCurrentUser())) return { ok: false, error: "Non authentifié" };
+  if (!(await getCurrentUser()))
+    return { ok: false, error: "Votre session a expiré. Reconnectez-vous." };
   const fqdn = normalizeFqdn(input);
   if (!isValidFqdn(fqdn))
     return { ok: false, error: "Nom de domaine invalide (exemple : boulangerie-dupont.fr)" };
@@ -61,10 +62,16 @@ export async function checkDomainAction(
 }
 
 const step1Schema = z.object({
-  clientName: z.string().min(2).max(80),
-  fqdn: z.string().transform(normalizeFqdn).refine(isValidFqdn, "Nom de domaine invalide"),
+  clientName: z
+    .string()
+    .min(2, "Le nom du client doit faire au moins 2 caractères.")
+    .max(80, "Le nom du client est trop long (80 caractères maximum)."),
+  fqdn: z
+    .string()
+    .transform(normalizeFqdn)
+    .refine(isValidFqdn, "Nom de domaine invalide (exemple : boulangerie-dupont.fr)"),
   owned: z.boolean(),
-  formsEmail: z.string().email().or(z.literal("")),
+  formsEmail: z.string().email("L'adresse email de réception est invalide.").or(z.literal("")),
   price: z.number().nullable(),
   currency: z.string().nullable(),
   confirmPurchase: z.boolean(),
@@ -78,10 +85,13 @@ export async function submitStep1Action(
   payload: Step1Payload,
 ): Promise<Result<{ deploymentId: string }>> {
   const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Non authentifié" };
+  if (!user) return { ok: false, error: "Votre session a expiré. Reconnectez-vous." };
   const parsed = step1Schema.safeParse(payload);
   if (!parsed.success)
-    return { ok: false, error: parsed.error.issues[0]?.message ?? "Formulaire invalide" };
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Vérifiez les champs du formulaire.",
+    };
   const d = parsed.data;
   const site = await prisma.site.findUnique({ where: { id: siteId } });
   if (!site) return { ok: false, error: "Site introuvable" };
@@ -97,7 +107,8 @@ export async function submitStep1Action(
     if (!d.confirmServerOrder)
       return {
         ok: false,
-        error: "Aucun serveur disponible : confirmez la commande d'un nouveau serveur.",
+        error:
+          "Les serveurs actuels sont pleins. Cochez la case pour confirmer la commande d'un nouveau serveur.",
       };
     if (user.role !== "admin")
       return {
@@ -142,7 +153,7 @@ export async function submitStep1Action(
 
 export async function retryDeploymentAction(deploymentId: string): Promise<Result> {
   const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Non authentifié" };
+  if (!user) return { ok: false, error: "Votre session a expiré. Reconnectez-vous." };
   try {
     await retryDeployment(deploymentId);
     return { ok: true };
@@ -156,12 +167,12 @@ export async function startStagingAction(
   releaseId: string,
 ): Promise<Result<{ deploymentId: string }>> {
   const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Non authentifié" };
+  if (!user) return { ok: false, error: "Votre session a expiré. Reconnectez-vous." };
   const release = await prisma.release.findFirst({ where: { id: releaseId, siteId } });
   if (!release) return { ok: false, error: "Version introuvable" };
   const site = await prisma.site.findUniqueOrThrow({ where: { id: siteId } });
   if (!site.serverId || site.status === "draft" || site.status === "provisioning")
-    return { ok: false, error: "L'infrastructure n'est pas encore prête (étape 2)." };
+    return { ok: false, error: "La préparation du site n'est pas terminée (étape 2)." };
   try {
     const deployment = await startStagingDeploy(siteId, releaseId, user.id);
     revalidatePath(`/sites/${siteId}`);
@@ -176,10 +187,10 @@ export async function startPromoteAction(
   releaseId: string,
 ): Promise<Result<{ deploymentId: string }>> {
   const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Non authentifié" };
+  if (!user) return { ok: false, error: "Votre session a expiré. Reconnectez-vous." };
   const site = await prisma.site.findUniqueOrThrow({ where: { id: siteId } });
   if (site.stagingReleaseId !== releaseId)
-    return { ok: false, error: "Déployez d'abord cette version en préproduction." };
+    return { ok: false, error: "Créez d'abord l'aperçu privé de cette version." };
   try {
     const deployment = await startPromote(siteId, releaseId, user.id);
     await audit(user, "site.publish", { target: site.domain ?? site.slug, details: { releaseId } });
@@ -196,10 +207,10 @@ export async function startRollbackAction(
   releaseId: string,
 ): Promise<Result<{ deploymentId: string }>> {
   const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Non authentifié" };
+  if (!user) return { ok: false, error: "Votre session a expiré. Reconnectez-vous." };
   const site = await prisma.site.findUniqueOrThrow({ where: { id: siteId } });
   if (site.status !== "live" || !site.liveReleaseId)
-    return { ok: false, error: "Le site n'est pas en production." };
+    return { ok: false, error: "Le site n'est pas encore en ligne." };
   if (site.liveReleaseId === releaseId)
     return { ok: false, error: "Cette version est déjà en ligne." };
   const last = await prisma.deployment.findFirst({
@@ -224,14 +235,18 @@ export async function fixFormsAction(
   releaseId: string,
 ): Promise<Result<{ fixed: number; analysis: Analysis }>> {
   const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Non authentifié" };
+  if (!user) return { ok: false, error: "Votre session a expiré. Reconnectez-vous." };
   const release = await prisma.release.findUnique({
     where: { id: releaseId },
     include: { site: { select: { id: true, stagingReleaseId: true, liveReleaseId: true } } },
   });
   if (!release) return { ok: false, error: "Version introuvable" };
   if (release.site.stagingReleaseId === releaseId || release.site.liveReleaseId === releaseId)
-    return { ok: false, error: "Cette version est déjà déployée : déposez une nouvelle archive." };
+    return {
+      ok: false,
+      error:
+        "Cette version est déjà publiée. Pour la modifier, déposez un nouveau dossier du site (.zip).",
+    };
   try {
     const dir = releaseDir(releaseId);
     const files = await listSiteFiles(dir);
@@ -251,15 +266,15 @@ export async function fixFormsAction(
 /** Queues again the email of a submission that was not transmitted. */
 export async function resendSubmissionAction(submissionId: string): Promise<Result> {
   const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Non authentifié" };
+  if (!user) return { ok: false, error: "Votre session a expiré. Reconnectez-vous." };
   const submission = await prisma.formSubmission.findUnique({
     where: { id: submissionId },
     select: { id: true, siteId: true, emailedAt: true, site: { select: { formsEmail: true } } },
   });
   if (!submission) return { ok: false, error: "Message introuvable" };
-  if (submission.emailedAt) return { ok: false, error: "Ce message a déjà été transmis." };
+  if (submission.emailedAt) return { ok: false, error: "Ce message a déjà été envoyé." };
   if (!submission.site.formsEmail)
-    return { ok: false, error: "Aucune adresse de réception configurée pour ce site." };
+    return { ok: false, error: "Ce site n'a pas d'adresse email de réception." };
   try {
     await queueSubmissionMail(submission.id);
     revalidatePath(`/sites/${submission.siteId}`);
@@ -272,7 +287,7 @@ export async function resendSubmissionAction(submissionId: string): Promise<Resu
 /** Clears a failed or missing Claude report and queues a new one. */
 export async function retryAiReportAction(releaseId: string): Promise<Result> {
   const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Non authentifié" };
+  if (!user) return { ok: false, error: "Votre session a expiré. Reconnectez-vous." };
   const release = await prisma.release.findUnique({
     where: { id: releaseId },
     select: { id: true, aiReport: true },
@@ -280,7 +295,7 @@ export async function retryAiReportAction(releaseId: string): Promise<Result> {
   if (!release) return { ok: false, error: "Version introuvable" };
   const current = release.aiReport as AiReport | null;
   if (current && !aiReportRetryable(current.generatedBy))
-    return { ok: false, error: "Le rapport existe déjà." };
+    return { ok: false, error: "La relecture automatique est déjà faite." };
   try {
     await prisma.release.update({ where: { id: releaseId }, data: { aiReport: Prisma.DbNull } });
     await enqueue(

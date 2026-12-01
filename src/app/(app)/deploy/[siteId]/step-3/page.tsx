@@ -4,6 +4,7 @@ import { requireUser } from "@/server/session";
 import { UploadStep, type ReleaseView } from "@/components/wizard/upload-step";
 import type { Analysis } from "@/server/releases/analyze";
 import type { AiReport } from "@/server/providers/types";
+import { previewPath } from "@/server/preview";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ export default async function Step3Page({ params }: { params: Promise<{ siteId: 
   const releases: ReleaseView[] = site.releases.map((r) => ({
     id: r.id,
     version: r.version,
+    previewPath: previewPath(r.id),
     createdAt: r.createdAt.toISOString(),
     sizeBytes: r.sizeBytes,
     fileCount: r.fileCount,

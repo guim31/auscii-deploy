@@ -17,10 +17,10 @@ export default async function NewSitePage({
     <div className="mx-auto max-w-lg">
       <Card>
         <CardHeader>
-          <CardTitle>Déployer un nouveau site</CardTitle>
+          <CardTitle>Mettre en ligne un nouveau site</CardTitle>
           <CardDescription>
-            Commencez par le nom du client. Il servira d'identifiant pour le dépôt GitHub et
-            l'adresse de préproduction.
+            Commencez par le nom du client. Il sert à repérer le site dans l'outil et à former
+            l'adresse de son aperçu privé.
           </CardDescription>
         </CardHeader>
         <CardContent>

@@ -92,7 +92,7 @@ const provisionSteps = (payload: ProvisionPayload): StepDefinition[] => [
   },
   {
     key: "dns",
-    label: "DNS",
+    label: "Réglages du domaine",
     run: async (ctx) => {
       const domain = await prisma.domain.findUniqueOrThrow({ where: { siteId: ctx.site.id } });
       const server = await prisma.server.findUniqueOrThrow({ where: { id: ctx.site.serverId! } });
@@ -119,16 +119,16 @@ const provisionSteps = (payload: ProvisionPayload): StepDefinition[] => [
   },
   {
     key: "repo",
-    label: "Dépôt GitHub",
+    label: "Sauvegarde GitHub",
     run: async (ctx) => {
       if (ctx.site.gitRepo) return { skipped: `dépôt ${ctx.site.gitRepo} existant` };
       try {
         const repo = await ctx.providers.git.createRepo(ctx.site.slug);
-        await ctx.log.success(`Dépôt privé ${repo.fullName} créé (${repo.url})`);
+        await ctx.log.success(`Sauvegarde privée créée sur GitHub (${repo.fullName})`);
         await prisma.site.update({ where: { id: ctx.site.id }, data: { gitRepo: repo.fullName } });
       } catch (err) {
         if (!(err instanceof ProviderNotConfiguredError)) throw err;
-        await ctx.log.warn(`${err.message} Les versions restent conservées sur le pilote.`);
+        await ctx.log.warn(`${err.message} Les versions restent conservées dans l'outil.`);
         return { skipped: "GitHub non configuré : versionnement local" };
       }
     },
@@ -181,7 +181,7 @@ export async function runProvision(payload: ProvisionPayload) {
 const stagingSteps: StepDefinition[] = [
   {
     key: "push",
-    label: "Envoi sur GitHub (staging)",
+    label: "Sauvegarde de la version",
     run: async (ctx) => {
       const release = await prisma.release.findUniqueOrThrow({
         where: { id: ctx.deployment.releaseId! },
@@ -203,7 +203,7 @@ const stagingSteps: StepDefinition[] = [
   },
   {
     key: "deploy",
-    label: "Déploiement en préproduction",
+    label: "Publication de l'aperçu privé",
     run: async (ctx) => {
       const release = await prisma.release.findUniqueOrThrow({
         where: { id: ctx.deployment.releaseId! },
@@ -231,7 +231,7 @@ const stagingSteps: StepDefinition[] = [
   },
   {
     key: "tls",
-    label: "Certificat HTTPS",
+    label: "Connexion sécurisée",
     run: async (ctx) => {
       await checkTls(
         previewHostFor(ctx.site.slug, ctx.settings),
@@ -268,7 +268,7 @@ export async function runStagingDeploy(payload: DeployPayload) {
 const promoteSteps: StepDefinition[] = [
   {
     key: "merge",
-    label: "Fusion staging → production",
+    label: "Validation de la version",
     run: async (ctx) => {
       const release = await prisma.release.findUniqueOrThrow({
         where: { id: ctx.deployment.releaseId! },
@@ -291,7 +291,7 @@ const promoteSteps: StepDefinition[] = [
         where: { id: release.id },
         data: { gitTag: res.tag, commitSha: release.commitSha ?? res.commitSha },
       });
-      await ctx.log.success(`Branche production à jour, tag ${res.tag}`);
+      await ctx.log.success(`Version enregistrée comme publiée (${res.tag})`);
     },
   },
   {
@@ -320,7 +320,7 @@ const promoteSteps: StepDefinition[] = [
   },
   {
     key: "tls",
-    label: "Certificat HTTPS",
+    label: "Connexion sécurisée",
     run: async (ctx) => {
       for (const host of productionHosts(ctx.site))
         await checkTls(host, ctx.site.id, ctx.providers, ctx.log);
