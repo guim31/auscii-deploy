@@ -55,6 +55,7 @@ export default async function Step1Page({ params }: { params: Promise<{ siteId: 
         fqdn: site.domainRecord?.fqdn ?? "",
         owned: site.domainRecord?.owned ?? false,
         formsEmail: site.formsEmail ?? "",
+        mailAlias: site.domainRecord?.mailAlias ?? null,
         price: site.domainRecord?.price ?? null,
         currency: site.domainRecord?.currency ?? null,
       }}

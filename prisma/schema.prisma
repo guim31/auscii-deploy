@@ -40,6 +40,12 @@ enum DomainOrderStatus {
   failed
 }
 
+enum MailAliasStatus {
+  none
+  active
+  failed
+}
+
 enum DeployKind {
   provision
   deploy
@@ -228,6 +234,11 @@ model Domain {
   dnsConfigured Boolean           @default(false)
   autorenew     Boolean           @default(false)
   lastCheckedAt DateTime?
+  /// Contact address on the domain (local part, e.g. "contact"), forwarded to mailAliasTo.
+  mailAlias       String?
+  mailAliasTo     String?
+  mailAliasStatus MailAliasStatus @default(none)
+  mailAliasError  String?
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
 }

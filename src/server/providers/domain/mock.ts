@@ -23,6 +23,7 @@ const TAKEN = ["google", "auscii", "leboncoin", "orange", "sncf", "amazon", "app
 const orders = new Map<string, { fqdn: string; createdAt: number }>();
 const owned = new Set<string>(["auscii.site"]);
 const zones = new Map<string, DnsRecord[]>();
+const forwards = new Map<string, string>();
 
 function splitFqdn(fqdn: string): { label: string; tld: string } {
   const parts = fqdn.toLowerCase().split(".");
@@ -124,6 +125,16 @@ export class MockDomainProvider implements DomainProvider {
       current.filter((r) => !removed.includes(r)),
     );
     return removed.map((r) => r.type);
+  }
+
+  async setMailForward(fqdn: string, local: string, destination: string): Promise<void> {
+    await sleep(700);
+    forwards.set(`${local}@${fqdn}`.toLowerCase(), destination);
+  }
+
+  /** Test helper. */
+  static _forwards(): Map<string, string> {
+    return forwards;
   }
 
   /** Test helper. */

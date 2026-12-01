@@ -78,6 +78,7 @@ describe.skipIf(!hasDb)("pipelines (demo mode, real database)", () => {
       "server:done",
       "domain:done",
       "dns:done",
+      "mail:skipped",
       "repo:done",
       "vhost:done",
     ]);

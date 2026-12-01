@@ -588,6 +588,43 @@ export class GandiProvider implements DomainProvider {
     return removed;
   }
 
+  /**
+   * Email forwarding. Domains on Gandi's historical email offer use
+   * /email/forwards/{domain}; domains moved to the new mailbox offer only
+   * answer on /mailbox/forwards. The first is tried, the second on 404.
+   * An existing forward is updated instead of failing.
+   */
+  async setMailForward(fqdn: string, local: string, destination: string): Promise<void> {
+    const domain = encodeURIComponent(fqdn);
+    const source = encodeURIComponent(local);
+    try {
+      const { status } = await this.api().request("POST", `/email/forwards/${domain}`, {
+        body: { source: local, destinations: [destination] },
+        expect: [200, 201, 202, 409],
+      });
+      if (status === 409)
+        await this.api().request("PUT", `/email/forwards/${domain}/${source}`, {
+          body: { destinations: [destination] },
+          expect: [200, 201, 202],
+        });
+      return;
+    } catch (err) {
+      if (!(err instanceof GandiError) || err.status !== 404) throw err;
+    }
+    const address = `${local}@${fqdn}`;
+    const { status } = await this.api().request("POST", "/mailbox/forwards", {
+      body: { source: address, destinations: [destination] },
+      sharing: true,
+      expect: [200, 201, 202, 409],
+    });
+    if (status === 409)
+      await this.api().request("PUT", `/mailbox/forwards/${encodeURIComponent(address)}`, {
+        body: { destinations: [destination] },
+        sharing: true,
+        expect: [200, 201, 202],
+      });
+  }
+
   /** Used by the settings "Tester" button. */
   async whoAmI(): Promise<{ user: string; organizations: Organization[] }> {
     const me = (

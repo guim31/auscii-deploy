@@ -566,6 +566,37 @@ describe("GandiProvider with a fake API", () => {
     expect(calls).toHaveLength(3);
   });
 
+  it("creates a mail forward, and updates it when it already exists", async () => {
+    const { impl, calls } = fakeFetch({
+      [`POST ${API}/email/forwards/dupont.fr`]: (_c, n) =>
+        n === 1 ? { status: 201, body: { message: "ok" } } : { status: 409, body: {} },
+      [`PUT ${API}/email/forwards/dupont.fr/contact`]: () => ({ status: 202, body: {} }),
+    });
+    const p = new GandiProvider({ apiKey: "tok" }, impl);
+    await p.setMailForward("dupont.fr", "contact", "jean@gmail.com");
+    expect(calls[0].body).toEqual({ source: "contact", destinations: ["jean@gmail.com"] });
+    await p.setMailForward("dupont.fr", "contact", "marie@gmail.com");
+    expect(calls.map((c) => c.method)).toEqual(["POST", "POST", "PUT"]);
+    expect(calls[2].body).toEqual({ destinations: ["marie@gmail.com"] });
+  });
+
+  it("falls back to the new mailbox API when the old email API does not know the domain", async () => {
+    const { impl, calls } = fakeFetch({
+      [`POST ${API}/email/forwards/dupont.fr`]: () => ({ status: 404, body: { message: "nf" } }),
+      [`POST ${API}/mailbox/forwards`]: () => ({ status: 201, body: {} }),
+    });
+    await new GandiProvider({ apiKey: "tok", organizationId: "org" }, impl).setMailForward(
+      "dupont.fr",
+      "contact",
+      "jean@gmail.com",
+    );
+    expect(calls[1].url).toBe(`${API}/mailbox/forwards?sharing_id=org`);
+    expect(calls[1].body).toEqual({
+      source: "contact@dupont.fr",
+      destinations: ["jean@gmail.com"],
+    });
+  });
+
   it("surfaces auth errors as GandiError", async () => {
     const { impl } = fakeFetch({
       [`GET ${API}/domain/check`]: () => ({ status: 401, body: { message: "bad token" } }),

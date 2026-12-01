@@ -88,20 +88,21 @@ test("full wizard: domain, provisioning, upload, staging, production", async ({ 
   const zip = await makeZip();
   await page.getByTestId("zip-input").setInputFiles(zip);
   await expect(page.getByText("Site complet")).toBeVisible();
-  await expect(page.getByTestId("preview-frame")).toBeVisible();
-  const frame = page.frameLocator('[data-testid="preview-frame"]');
-  await expect(frame.getByRole("heading", { name: "Fleuriste Rose" })).toBeVisible();
   await expect(page.getByTestId("analysis-issues")).toContainText("n'envoient pas vers");
   await page.getByTestId("fix-forms").click();
   await expect(page.getByTestId("analysis-issues")).toContainText(
     "formulaire(s) de contact prêt(s)",
   );
   await expect(page.getByTestId("fix-forms")).toHaveCount(0);
+  await expect(page.getByTestId("preview-frame")).toBeVisible();
+  const frame = page.frameLocator('[data-testid="preview-frame"]');
+  await expect(frame.getByRole("heading", { name: "Fleuriste Rose" })).toBeVisible();
   await expect(
     page
       .getByText("Le site est prêt pour la préproduction", { exact: false })
       .or(page.getByText("Le site peut partir en préproduction", { exact: false })),
   ).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("radio", { name: /Oui, c'est bon/ }).click();
   await page.getByTestId("go-step-4").click();
 
   await expect(page).toHaveURL(/step-4/);

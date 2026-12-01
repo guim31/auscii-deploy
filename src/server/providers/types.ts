@@ -98,6 +98,12 @@ export interface DomainProvider {
   setRecords(zone: string, records: DnsRecord[]): Promise<void>;
   /** Deletes the rrsets of the given types for a name; missing ones are ignored. Returns the types actually removed. */
   deleteRecords(zone: string, name: string, types: DnsRecordType[]): Promise<DnsRecordType[]>;
+  /**
+   * Creates (or updates) the address `local@fqdn`, forwarding every email to
+   * `destination`. The domain must be in the account and receive its email
+   * through the provider (MX records).
+   */
+  setMailForward(fqdn: string, local: string, destination: string): Promise<void>;
 }
 
 // ---------- Cloud (Scaleway) ----------

@@ -11,6 +11,7 @@ import {
   serverRef,
 } from "./steps/server";
 import { configureDns, registerDomain, verifyOwnedDomain } from "./steps/domain";
+import { configureMailAlias } from "./steps/mail";
 import {
   captureScreenshot,
   checkTls,
@@ -202,6 +203,21 @@ const provisionSteps = (payload: ProvisionPayload): StepDefinition[] => [
         if (!(err instanceof ProviderNotConfiguredError)) throw err;
         return manual(err.message);
       }
+    },
+  },
+  {
+    key: "mail",
+    label: "Adresse email de contact",
+    run: async (ctx) => {
+      const domain = await prisma.domain.findUniqueOrThrow({ where: { siteId: ctx.site.id } });
+      const res = await configureMailAlias(domain, ctx.providers);
+      if (res.status === "none") return { skipped: "pas d'adresse à créer" };
+      if (res.status === "failed") {
+        // Not blocking: the form messages go straight to the client's usual address.
+        await ctx.log.warn(`${res.address} n'a pas pu être créée : ${res.error}`);
+        return { skipped: `${res.address} à créer à la main` };
+      }
+      await ctx.log.success(`${res.address} créée, elle renvoie vers ${res.destination}`);
     },
   },
   {

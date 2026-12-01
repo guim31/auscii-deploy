@@ -28,6 +28,7 @@ import { releaseDir } from "../releases/paths";
 import { queueSubmissionMail } from "../jobs/mail";
 import { enqueue, QUEUES } from "../jobs/boss";
 import { aiReportRetryable } from "@/lib/ai-report";
+import { configureMailAlias } from "../jobs/steps/mail";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -93,6 +94,16 @@ const step1Schema = z.object({
     .trim()
     .email("Adresse email de réception des formulaires invalide")
     .or(z.literal("")),
+  mailAlias: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(
+      /^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$/,
+      "Adresse de contact invalide (exemple : contact)",
+    )
+    .nullable()
+    .optional(),
   price: z.number().nullable(),
   currency: z.string().nullable(),
   confirmPurchase: z.boolean(),
@@ -175,6 +186,12 @@ export async function submitStep1Action(
     }
   }
 
+  if (d.mailAlias && !d.formsEmail)
+    return {
+      ok: false,
+      error: "Indiquez l'adresse habituelle du client, vers laquelle renvoyer les emails.",
+    };
+
   const placement = await placementForSite(siteId);
   const ordersServer = placement.kind === "new-server";
   if (placement.kind === "new-server") {
@@ -200,6 +217,7 @@ export async function submitStep1Action(
     fqdn: d.fqdn,
     owned: d.owned,
     formsEmail: d.formsEmail,
+    mailAlias: d.mailAlias ?? null,
     price,
     currency,
   });
@@ -504,5 +522,23 @@ export async function deleteDraftAction(siteId: string): Promise<Result> {
   );
   await audit(user, "site.deleteDraft", { target: site.clientName, details: { siteId } });
   revalidatePath("/");
+  return { ok: true };
+}
+
+/** Tries again to create the contact address of a site (site page button). */
+export async function retryMailAliasAction(siteId: string): Promise<Result> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, error: "Non authentifié" };
+  const found = await siteForAction(siteId);
+  if (!found.ok) return { ok: false, error: found.error };
+  const domain = await prisma.domain.findUnique({ where: { siteId } });
+  if (!domain?.mailAlias) return { ok: false, error: "Aucune adresse de contact prévue" };
+  const res = await configureMailAlias(domain, await getProviders());
+  revalidatePath(`/sites/${siteId}`);
+  if (res.status === "failed") return { ok: false, error: res.error };
+  await audit(user, "mail.alias.create", {
+    target: `${domain.mailAlias}@${domain.fqdn}`,
+    details: { siteId },
+  });
   return { ok: true };
 }

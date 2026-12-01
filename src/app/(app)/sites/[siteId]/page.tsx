@@ -36,11 +36,15 @@ import { DeployConsole, type ConsoleLog } from "@/components/wizard/deploy-conso
 import { formatBytes } from "@/server/capacity";
 import { formatDate, formatDateTime, daysUntil } from "@/lib/format";
 import { prisma } from "@/server/db";
+import { cn } from "@/lib/utils";
 import type { StepState } from "@/server/jobs/pipeline";
 import { getSettings } from "@/server/settings";
 import { expectedDnsRecords } from "@/server/deploy/dns";
 import { DnsRecordsCard } from "@/components/sites/dns-records-card";
-import { ResendSubmissionButton } from "@/components/sites/submission-actions";
+import {
+  ResendSubmissionButton,
+  RetryMailAliasButton,
+} from "@/components/sites/submission-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -386,6 +390,32 @@ export default async function SitePage({
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
+            {site.domainRecord?.mailAlias && (
+              <div
+                className={cn(
+                  "rounded-lg border p-3 text-sm",
+                  site.domainRecord.mailAliasStatus === "failed" &&
+                    "border-destructive/30 bg-destructive/5",
+                )}
+                data-testid="mail-alias"
+              >
+                <div className="font-medium">
+                  {site.domainRecord.mailAlias}@{site.domainRecord.fqdn}
+                </div>
+                <p className="text-muted-foreground text-xs">
+                  {site.domainRecord.mailAliasStatus === "active"
+                    ? `Adresse active : tout ce qui y arrive est renvoyé vers ${site.domainRecord.mailAliasTo}.`
+                    : site.domainRecord.mailAliasStatus === "failed"
+                      ? `Pas encore créée : ${site.domainRecord.mailAliasError ?? "erreur inconnue"}`
+                      : "Sera créée pendant la préparation du site."}
+                </p>
+                {site.domainRecord.mailAliasStatus === "failed" && (
+                  <div className="mt-2 flex justify-end">
+                    <RetryMailAliasButton siteId={site.id} />
+                  </div>
+                )}
+              </div>
+            )}
             {site.submissions.length === 0 && (
               <p className="text-muted-foreground text-sm">Aucun message pour l'instant.</p>
             )}

@@ -20,6 +20,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { formatEuro, formatMoney } from "@/lib/format";
 import { isValidFqdn, normalizeFqdn } from "@/lib/slug";
 import { cn } from "@/lib/utils";
+import { Choice, Question } from "@/components/wizard/question";
 
 export type PlacementView =
   | { kind: "existing"; serverName: string; sitesCount: number; status: string }
@@ -36,86 +37,6 @@ type EmailChoice = "existing" | "domain" | "none";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** A closed question answered by picking one of a few large options. */
-function Choice<T extends string>({
-  name,
-  value,
-  onChange,
-  options,
-}: {
-  name: string;
-  value: T | null;
-  onChange: (v: T) => void;
-  options: { value: T; label: string; hint: string; disabled?: boolean }[];
-}) {
-  return (
-    <div role="radiogroup" aria-label={name} className="grid gap-2 sm:grid-cols-2">
-      {options.map((o) => {
-        const selected = value === o.value;
-        return (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            disabled={o.disabled}
-            onClick={() => onChange(o.value)}
-            className={cn(
-              "flex items-start gap-3 rounded-lg border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-              selected
-                ? "border-brand bg-brand-soft/40 ring-brand/30 ring-2"
-                : "hover:border-foreground/30 bg-card",
-            )}
-          >
-            <span
-              className={cn(
-                "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border",
-                selected && "border-brand-strong",
-              )}
-            >
-              {selected && <span className="bg-brand-strong size-2 rounded-full" />}
-            </span>
-            <span className="flex flex-col gap-0.5">
-              <span className="font-medium">{o.label}</span>
-              <span className="text-muted-foreground text-xs">{o.hint}</span>
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** One numbered question of the step; later questions appear once earlier ones are answered. */
-function Question({
-  n,
-  title,
-  done,
-  children,
-}: {
-  n: number;
-  title: string;
-  done: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="bg-card rounded-xl border p-5 shadow-xs sm:p-6">
-      <h2 className="mb-4 flex items-center gap-3 text-base font-semibold">
-        <span
-          className={cn(
-            "flex size-7 shrink-0 items-center justify-center rounded-full border text-sm",
-            done ? "bg-primary text-primary-foreground border-primary" : "text-muted-foreground",
-          )}
-        >
-          {done ? <CheckCircle2Icon className="size-4" /> : n}
-        </span>
-        {title}
-      </h2>
-      <div className="flex flex-col gap-4">{children}</div>
-    </section>
-  );
-}
-
 export function DomainStep({
   siteId,
   initial,
@@ -130,6 +51,7 @@ export function DomainStep({
     fqdn: string;
     owned: boolean;
     formsEmail: string;
+    mailAlias: string | null;
     price: number | null;
     currency: string | null;
   };
@@ -141,23 +63,12 @@ export function DomainStep({
     !gandiConfigured ? "owned" : initial.fqdn ? (initial.owned ? "owned" : "buy") : null,
   );
   const [fqdn, setFqdn] = useState(initial.fqdn);
-  const initialDomainEmail =
-    initial.fqdn && initial.formsEmail.endsWith(`@${initial.fqdn}`)
-      ? initial.formsEmail.slice(0, -initial.fqdn.length - 1)
-      : null;
   const [emailChoice, setEmailChoice] = useState<EmailChoice | null>(
-    initialDomainEmail !== null
-      ? "domain"
-      : initial.formsEmail
-        ? "existing"
-        : initial.fqdn
-          ? "none"
-          : null,
+    initial.mailAlias ? "domain" : initial.formsEmail ? "existing" : initial.fqdn ? "none" : null,
   );
-  const [existingEmail, setExistingEmail] = useState(
-    initialDomainEmail === null ? initial.formsEmail : "",
-  );
-  const [localPart, setLocalPart] = useState(initialDomainEmail ?? "contact");
+  // The client's usual address: receives the form messages, and the forwarded email.
+  const [usualEmail, setUsualEmail] = useState(initial.formsEmail);
+  const [localPart, setLocalPart] = useState(initial.mailAlias ?? "contact");
   const [check, setCheck] = useState<DomainAvailability | null>(
     initial.fqdn && initial.price
       ? {
@@ -186,14 +97,13 @@ export function DomainStep({
         ? Boolean(checked?.available && confirmPurchase)
         : false;
 
-  const formsEmail =
-    emailChoice === "existing"
-      ? existingEmail.trim()
-      : emailChoice === "domain"
-        ? `${localPart.trim()}@${normalized}`
-        : "";
+  const formsEmail = emailChoice === "none" ? "" : usualEmail.trim();
+  const mailAlias = emailChoice === "domain" ? localPart.trim().toLowerCase() : null;
   const emailReady =
-    emailChoice === "none" || (emailChoice !== null && EMAIL_PATTERN.test(formsEmail));
+    emailChoice === "none" ||
+    (emailChoice !== null &&
+      EMAIL_PATTERN.test(formsEmail) &&
+      (mailAlias === null || /^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$/.test(mailAlias)));
 
   const serverReady =
     placement.kind === "existing" || (placement.offerPrice !== null && confirmServer);
@@ -223,6 +133,7 @@ export function DomainStep({
         fqdn: normalized,
         owned,
         formsEmail,
+        mailAlias,
         price: owned ? null : (checked?.price ?? null),
         currency: owned ? null : (checked?.currency ?? null),
         confirmPurchase: !owned && confirmPurchase,
@@ -398,7 +309,7 @@ export function DomainStep({
                 {
                   value: "domain",
                   label: `Sur une adresse en @${normalized}`,
-                  hint: "Plus professionnel, par exemple contact@…",
+                  hint: "Plus professionnel : l'outil crée contact@… et la renvoie vers son adresse habituelle.",
                 },
               ]}
             />
@@ -416,22 +327,9 @@ export function DomainStep({
             />
           </div>
 
-          {emailChoice === "existing" && (
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="formsEmail">Son adresse email</Label>
-              <Input
-                id="formsEmail"
-                type="email"
-                placeholder="jean.dupont@gmail.com"
-                value={existingEmail}
-                onChange={(e) => setExistingEmail(e.target.value)}
-              />
-            </div>
-          )}
-
           {emailChoice === "domain" && (
             <div className="flex flex-col gap-2">
-              <Label htmlFor="localPart">Adresse à utiliser</Label>
+              <Label htmlFor="localPart">Adresse à créer</Label>
               <div className="flex items-center">
                 <Input
                   id="localPart"
@@ -443,14 +341,30 @@ export function DomainStep({
                   @{normalized}
                 </span>
               </div>
-              <Alert variant="info">
-                <AlertTriangleIcon />
-                <AlertDescription>
-                  Cette adresse doit exister pour recevoir les messages : créez-la chez Gandi (boîte
-                  mail ou simple redirection vers l'adresse habituelle du client). L'outil ne la
-                  crée pas. En attendant, les messages restent visibles dans l'outil.
-                </AlertDescription>
-              </Alert>
+            </div>
+          )}
+
+          {(emailChoice === "existing" || emailChoice === "domain") && (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="formsEmail">
+                {emailChoice === "domain"
+                  ? "Vers quelle adresse renvoyer les emails reçus ?"
+                  : "Son adresse email"}
+              </Label>
+              <Input
+                id="formsEmail"
+                type="email"
+                placeholder="jean.dupont@gmail.com"
+                value={usualEmail}
+                onChange={(e) => setUsualEmail(e.target.value)}
+              />
+              {emailChoice === "domain" && (
+                <p className="text-muted-foreground text-xs">
+                  L'adresse qu'il consulte déjà. L'outil crée {localPart || "contact"}@{normalized}{" "}
+                  chez Gandi pendant la préparation : tout ce qui y arrive (formulaire du site,
+                  emails de ses clients) est renvoyé ici. Aucune boîte mail à gérer.
+                </p>
+              )}
             </div>
           )}
         </Question>
@@ -525,6 +439,7 @@ export function DomainStep({
           </Button>
           <p className="text-muted-foreground text-xs">
             {owned ? "Aucun achat de domaine." : `Achat de ${normalized}.`}
+            {mailAlias ? ` Création de ${mailAlias}@${normalized}.` : ""}
             {placement.kind === "new-server" ? " Location d'un nouveau serveur." : ""} La
             préparation prend quelques minutes.
           </p>
