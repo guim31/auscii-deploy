@@ -4,6 +4,8 @@ Ce document décrit l'installation, l'exploitation et la reprise du pilote, puis
 
 ## Prérequis côté agence
 
+La création des comptes et espaces chez chaque fournisseur, au nom de l'agence et avec un contact technique invité, est détaillée pas à pas dans `accounts-setup.md`.
+
 | Service                           | À préparer                                                                                                                                                                                                                             | Utilisé pour                                                  |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Scaleway                          | Projet, clé API (Instances), zone par défaut ; un seau Object Storage et une clé IAM dédiée aux sauvegardes                                                                                                                            | Commande des VPS sites, sauvegardes du pilote                 |
@@ -42,7 +44,7 @@ Le pilote répond sur deux noms, qui doivent appartenir à **deux domaines enreg
 
 Pourquoi : un aperçu exécute le HTML et le JavaScript d'un zip client. Sur un sous-domaine du domaine de l'outil, ce code serait « same-site » avec lui : il pourrait poser des cookies sur tout le domaine et contourner la protection `SameSite` des sessions. Un domaine enregistrable distinct (acheter par exemple `auscii-preview.fr`) supprime ce risque. `install.sh` refuse deux noms qui partagent le même domaine.
 
-Les **préproductions des sites** (`<slug>.<domaine des préproductions>`, servies par les serveurs de sites) vivent sous ce même domaine séparé, pour la même raison : les réglages se font dans Paramètres > Agence, champ « domaine des préproductions ». Ce choix est à faire **avant le premier vrai site** : le changer ensuite casse les liens déjà envoyés aux clients.
+Les **préproductions des sites** (`<slug>.preview.<domaine des préproductions>`, par exemple `client.preview.auscii-preview.fr`, servies par les serveurs de sites) vivent sous ce même domaine séparé, pour la même raison : les réglages se font dans Paramètres > Agence, champ « domaine des préproductions ». Ce choix est à faire **avant le premier vrai site** : le changer ensuite casse les liens déjà envoyés aux clients.
 
 Côté Caddy (`Caddyfile.pilot`) :
 

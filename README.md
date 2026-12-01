@@ -31,4 +31,4 @@ Connexion sur http://localhost:3000 avec `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Voir 
 1. **Domaine** : le gérant saisit le domaine, l'outil vérifie la disponibilité et le prix chez OVH et choisit le serveur.
 2. **Provisioning** : commande du serveur si besoin, achat du domaine (après confirmation), DNS, repo GitHub, vhost.
 3. **Site** : dépôt du `.zip`, vérification automatique, prévisualisation, rapport Claude.
-4. **Mise en ligne** : préproduction sur `client.preview.auscii.fr`, puis publication sur le domaine.
+4. **Mise en ligne** : préproduction sur `client.preview.auscii-preview.fr`, puis publication sur le domaine.

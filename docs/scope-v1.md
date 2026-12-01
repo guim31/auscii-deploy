@@ -33,7 +33,7 @@ L'outil achète les domaines et écrit les DNS chez **OVH**, et non plus chez Ga
   - date et auteur de la dernière publication.
 - Actions par site :
   - **Voir** : iFrame modale,
-  - **Préprod** : ouvre `client.preview.auscii.fr` avec le lien secret,
+  - **Préprod** : ouvre `client.preview.auscii-preview.fr` avec le lien secret,
   - **Mettre à jour** : dépôt d'un nouveau `.zip`, passage par la préprod, publication,
   - **Revenir à la version précédente** : bascule instantanée vers la release précédente,
   - **Historique** : liste des déploiements avec logs,
@@ -62,7 +62,7 @@ Console en temps réel, vrais logs, étapes reprises en cas d'erreur :
 
 1. Commande et préparation d'un serveur si aucun n'a de place (**confirmation du coût mensuel**).
 2. Achat du domaine (**écran de confirmation du prix, obligatoire**), puis attente de l'enregistrement.
-3. Enregistrements DNS : `A` apex et `A www` vers le serveur, `A <slug>.preview.auscii.fr` vers le serveur.
+3. Enregistrements DNS : `A` apex et `A www` vers le serveur, `A <slug>.preview.<domaine des préproductions>` vers le serveur.
 4. Création du repo GitHub privé `auscii/<slug>`.
 5. Préparation du vhost sur le serveur (dossiers, bloc Caddy preview).
 
@@ -87,7 +87,7 @@ Console en temps réel, vrais logs, étapes reprises en cas d'erreur :
 
 - **Intégrations** : OVH, Scaleway, GitHub (organisation), Resend, Anthropic. Clés stockées chiffrées, jamais renvoyées au navigateur, bouton « Tester la connexion ».
 - **Serveurs** : liste, jauges CPU / mémoire / disque, bouton « Commander un serveur » (admin, avec prix), relevé des métriques à la demande, retrait d'un serveur vide.
-- **Agence** : domaine technique et sous-domaine de preview, offre et zone Scaleway par défaut, email de contact technique (le titulaire des domaines est le compte OVH de l'outil), domaines protégés (`auscii.com` par défaut : jamais achetés ni modifiés, refusés pour un site), seuils de capacité.
+- **Agence** : domaine technique, domaine des préproductions et sous-domaine de preview, offre et zone Scaleway par défaut, email de contact technique (le titulaire des domaines est le compte OVH de l'outil), domaines protégés (`auscii.com` par défaut : jamais achetés ni modifiés, refusés pour un site), seuils de capacité.
 - **Utilisateurs** : 2 à 5 comptes, rôles `admin` (paramètres, achats) et `gérant` (déploiements).
 
 ## Mode démo

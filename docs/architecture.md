@@ -150,7 +150,7 @@ client.fr, www.client.fr {
 
 Le bloc est écrit sous verrou dans un fichier temporaire, validé avec `caddy validate`, et l'ancien bloc est restauré si la validation échoue.
 
-Bloc preview : identique sur `<slug>.preview.auscii.fr`, avec une porte d'accès par lien secret :
+Bloc preview : identique sur `<slug>.preview.<domaine des préproductions>` (ex. `client.preview.auscii-preview.fr`), avec une porte d'accès par lien secret :
 
 - `/__preview/<token>` pose un cookie `auscii_preview=<token>` et redirige vers `/` (`redir * / 302`),
 - sans cookie valide (matcher sur l'en-tête `Cookie`), Caddy sert une page « Accès réservé ».

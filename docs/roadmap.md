@@ -113,7 +113,7 @@ Cadrage complet dans `scope-v2.md`. Les briques prévues :
 
 ## Prérequis à réunir avant la phase 2
 
-- Un domaine technique acheté chez OVH (ex. `auscii.fr`) et saisi dans Paramètres > Agence.
+- Un domaine technique acheté chez OVH (ex. `auscii.fr`) et, distinct, un domaine des préproductions (ex. `auscii-preview.fr`), saisis dans Paramètres > Agence.
 - Un VPS de test Scaleway (DEV1-S, Debian 12) accessible en SSH pour valider le déploiement réel.
 - Une organisation GitHub AUSCII avec une GitHub App installée (phase 5).
 
