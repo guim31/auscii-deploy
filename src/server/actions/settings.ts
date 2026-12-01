@@ -272,7 +272,7 @@ const domainField = (label: string) =>
     .string()
     .trim()
     .toLowerCase()
-    .refine((v) => isValidFqdn(v), `${label} : nom de domaine invalide (exemple : auscii.site)`);
+    .refine((v) => isValidFqdn(v), `${label} : nom de domaine invalide (exemple : auscii.fr)`);
 
 const agencySchema = z.object({
   agencyName: z.string().trim().min(1, "Nom de l'agence requis").max(80),

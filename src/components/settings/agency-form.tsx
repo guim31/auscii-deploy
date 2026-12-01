@@ -120,7 +120,7 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
             label="Domaine des aperçus privés"
             value={values.previewDomain}
             onChange={set("previewDomain")}
-            placeholder="auscii-preview.site"
+            placeholder="auscii-preview.fr"
             hint={
               values.previewDomain
                 ? `Aperçus privés : client.${values.previewSubdomain}.${values.previewDomain}`

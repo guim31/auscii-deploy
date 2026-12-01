@@ -14,7 +14,7 @@ export type Settings = {
   demoMode: boolean;
   techDomain: string;
   /**
-   * Registrable domain of the preproductions, e.g. auscii-preview.site. Empty:
+   * Registrable domain of the preproductions, e.g. auscii-preview.fr. Empty:
    * the tech domain is used. A separate domain is strongly recommended: the
    * client sites' JavaScript then never runs on the same site as the tool.
    */
@@ -47,7 +47,7 @@ export type Settings = {
 
 export const DEFAULT_SETTINGS: Settings = {
   demoMode: true,
-  techDomain: "auscii.site",
+  techDomain: "auscii.fr",
   previewDomain: "",
   previewSubdomain: "preview",
   defaultOffer: "DEV1-S",

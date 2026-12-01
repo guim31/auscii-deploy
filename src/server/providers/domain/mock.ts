@@ -21,7 +21,7 @@ const PRICES: Record<string, number> = {
 const TAKEN = ["google", "auscii", "leboncoin", "orange", "sncf", "amazon", "apple", "test"];
 
 const orders = new Map<string, { fqdn: string; createdAt: number }>();
-const owned = new Set<string>(["auscii.site"]);
+const owned = new Set<string>(["auscii.fr"]);
 const zones = new Map<string, DnsRecord[]>();
 const forwards = new Map<string, string>();
 

@@ -8,8 +8,8 @@ Ce document décrit l'installation, l'exploitation et la reprise du pilote, puis
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Scaleway                          | Projet, clé API (Instances), zone par défaut ; un seau Object Storage et une clé IAM dédiée aux sauvegardes                                                                                                                            | Commande des VPS sites, sauvegardes du pilote                 |
 | Gandi                             | Compte avec moyen de paiement, clé API (PAT) avec droits domaine et LiveDNS, organisation propriétaire par défaut                                                                                                                      | Achat de domaines, DNS                                        |
-| Domaine technique                 | Un domaine dédié acheté chez Gandi (ex. `auscii.site`). `auscii.com` reste chez OVH avec les emails et n'est jamais modifié                                                                                                            | Outil (`deploy.…`), domaine d'envoi des emails                |
-| Domaine des aperçus               | Un **second** domaine, distinct du domaine technique (ex. `auscii-preview.site`), chez Gandi avec LiveDNS                                                                                                                              | Aperçus de l'étape 3 (`apercu.…`) et préproductions des sites |
+| Domaine technique                 | Un domaine dédié acheté chez Gandi (ex. `auscii.fr`). `auscii.com` reste chez OVH avec les emails et n'est jamais modifié                                                                                                              | Outil (`deploy.…`), domaine d'envoi des emails                |
+| Domaine des aperçus               | Un **second** domaine, distinct du domaine technique (ex. `auscii-preview.fr`), chez Gandi avec LiveDNS                                                                                                                                | Aperçus de l'étape 3 (`apercu.…`) et préproductions des sites |
 | GitHub                            | Une organisation AUSCII, une GitHub App installée dessus (permissions : contents et administration des dépôts), une clé de déploiement en lecture sur `auscii-deploy`, un PAT classique `read:packages`. Aucun compte pour les gérants | Un repo par site, images et fichiers du pilote                |
 | Resend                            | Compte et clé API (accès complet). Le domaine d'envoi est le domaine technique, déclaré et vérifié depuis l'outil                                                                                                                      | Formulaires, alertes                                          |
 | Anthropic                         | Clé API (console.anthropic.com). Modèle `claude-opus-5` par défaut, modifiable dans Paramètres > Intégrations                                                                                                                          | Rapport de relecture à l'étape 3                              |
@@ -35,12 +35,12 @@ Ce document décrit l'installation, l'exploitation et la reprise du pilote, puis
 
 Le pilote répond sur deux noms, qui doivent appartenir à **deux domaines enregistrables différents** :
 
-| Nom                | Exemple                      | Rôle                                                                                                        |
-| ------------------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `PILOT_HOST`       | `deploy.auscii.site`         | L'outil : connexion, wizard, relais des formulaires (`/api/forms`)                                          |
-| `PREVIEW_APP_HOST` | `apercu.auscii-preview.site` | Les aperçus des versions déposées (étape 3), affichés dans une iframe de l'outil. Seul `/apercu/*` y répond |
+| Nom                | Exemple                    | Rôle                                                                                                        |
+| ------------------ | -------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `PILOT_HOST`       | `deploy.auscii.fr`         | L'outil : connexion, wizard, relais des formulaires (`/api/forms`)                                          |
+| `PREVIEW_APP_HOST` | `apercu.auscii-preview.fr` | Les aperçus des versions déposées (étape 3), affichés dans une iframe de l'outil. Seul `/apercu/*` y répond |
 
-Pourquoi : un aperçu exécute le HTML et le JavaScript d'un zip client. Sur un sous-domaine du domaine de l'outil, ce code serait « same-site » avec lui : il pourrait poser des cookies sur tout le domaine et contourner la protection `SameSite` des sessions. Un domaine enregistrable distinct (acheter par exemple `auscii-preview.site`) supprime ce risque. `install.sh` refuse deux noms qui partagent le même domaine.
+Pourquoi : un aperçu exécute le HTML et le JavaScript d'un zip client. Sur un sous-domaine du domaine de l'outil, ce code serait « same-site » avec lui : il pourrait poser des cookies sur tout le domaine et contourner la protection `SameSite` des sessions. Un domaine enregistrable distinct (acheter par exemple `auscii-preview.fr`) supprime ce risque. `install.sh` refuse deux noms qui partagent le même domaine.
 
 Les **préproductions des sites** (`<slug>.<domaine des préproductions>`, servies par les serveurs de sites) vivent sous ce même domaine séparé, pour la même raison : les réglages se font dans Paramètres > Agence, champ « domaine des préproductions ». Ce choix est à faire **avant le premier vrai site** : le changer ensuite casse les liens déjà envoyés aux clients.
 
@@ -206,7 +206,7 @@ Il faut, depuis le coffre : le `.env` complet, la clé privée age, le PAT GHCR,
 5. Vérifier : connexion avec un compte existant, Paramètres > Intégrations > « Tester » sur chaque service (preuve que `APP_ENCRYPTION_KEY` est la bonne), « Retester » sur un serveur de sites (la clé SSH du pilote déchiffrée fonctionne), un envoi de formulaire depuis un site.
 6. Supprimer `/root/auscii.env`, et l'ancien VPS s'il existe encore.
 
-Pour un **test** sans toucher la production : même procédure sur un VPS temporaire avec deux noms de test (ex. `deploy-test.auscii.site`, `apercu-test.auscii-preview.site`) écrits dans une copie du `.env`, `DEMO_MODE='true'` pour qu'aucun job ne touche les vrais serveurs, et sans basculer le DNS de production. Supprimer le VPS ensuite.
+Pour un **test** sans toucher la production : même procédure sur un VPS temporaire avec deux noms de test (ex. `deploy-test.auscii.fr`, `apercu-test.auscii-preview.fr`) écrits dans une copie du `.env`, `DEMO_MODE='true'` pour qu'aucun job ne touche les vrais serveurs, et sans basculer le DNS de production. Supprimer le VPS ensuite.
 
 ### Surveillance du pilote
 
@@ -271,7 +271,7 @@ Tant que l'intégration Gandi n'est pas configurée, le wizard force « domaine 
 1. Sur gandi.net : Paramètres du compte > Sécurité > Jetons d'accès personnels. Créer un jeton lié à l'organisation qui portera les domaines, avec les droits ci-dessus. Le copier dans Paramètres > Intégrations > Gandi, puis « Tester » : l'outil affiche le compte et l'organisation.
 2. Paramètres > Agence : renseigner l'identifiant d'organisation (affiché par le test) et le contact propriétaire complet (raison sociale, prénom, nom, email, téléphone au format `+33.612345678`, adresse, code postal, ville, pays). Gandi refuse tout achat avec un contact incomplet ; l'outil le vérifie à blanc (`Dry-Run`) avant de facturer.
 3. Chaque achat active le renouvellement automatique. Un job quotidien rafraîchit la date d'expiration ; le tableau de bord signale un domaine à moins de 30 jours sans renouvellement automatique.
-4. Le domaine technique (`auscii.site` ou autre) et le domaine des préproductions (`auscii-preview.site` ou autre) doivent être chez Gandi avec LiveDNS pour que les enregistrements soient créés automatiquement.
+4. Le domaine technique (`auscii.fr` ou autre) et le domaine des préproductions (`auscii-preview.fr` ou autre) doivent être chez Gandi avec LiveDNS pour que les enregistrements soient créés automatiquement.
 
 ## Scaleway (phase 4)
 

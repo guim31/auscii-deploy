@@ -131,8 +131,8 @@ client.fr, www.client.fr {
 		request_header -Cookie
 		request_header -Authorization
 		rewrite * /api/forms
-		reverse_proxy https://deploy.auscii.site {
-			header_up Host deploy.auscii.site
+		reverse_proxy https://deploy.auscii.fr {
+			header_up Host deploy.auscii.fr
 			header_up X-Site dupont
 			header_up X-Auscii-Relay <secret propre au site>
 			header_up X-Auscii-Client-Ip {remote_host}

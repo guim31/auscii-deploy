@@ -133,7 +133,7 @@ describe.skipIf(!hasDb)("pipelines (demo mode, real database)", () => {
     let s = await prisma.site.findUniqueOrThrow({ where: { id: siteId } });
     expect(s.status).toBe("preview");
     expect(s.stagingReleaseId).toBe(r1.id);
-    expect(s.previewHost).toBe("pipeline-test.preview.auscii.site");
+    expect(s.previewHost).toBe("pipeline-test.preview.auscii.fr");
     expect(s.screenshotPath).toBe(`${siteId}.svg`);
     const host = MockServerAgent._host(site.serverId!);
     expect(host?.sites.get("pipeline-test--preview")?.current).toBe(`rel-${r1.id}`);

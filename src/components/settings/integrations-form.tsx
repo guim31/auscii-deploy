@@ -84,7 +84,7 @@ const FIELDS: Record<
       {
         key: "from",
         label: "Expéditeur (facultatif)",
-        placeholder: "AUSCII <no-reply@auscii.site>",
+        placeholder: "AUSCII <no-reply@auscii.fr>",
       },
     ],
   },
