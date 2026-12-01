@@ -9,7 +9,7 @@ import { getCurrentUser } from "../session";
 import { audit } from "../audit";
 import { getProviders, ProviderNotConfiguredError, type DomainAvailability } from "../providers";
 import { createDraftSite, placementForSite, saveStep1 } from "../sites";
-import { getSettings, isReservedDomain } from "../settings";
+import { getSettings, isReservedDomain, protectedDomainFor } from "../settings";
 import { matchesCurrentMode, OTHER_MODE_ERROR } from "../mode";
 import { rm } from "node:fs/promises";
 import { isValidFqdn, normalizeFqdn } from "@/lib/slug";
@@ -138,6 +138,12 @@ export async function submitStep1Action(
     return {
       ok: false,
       error: "Ce domaine est réservé à l'outil et aux préproductions : choisissez celui du client.",
+    };
+  const guarded = protectedDomainFor(d.fqdn, settings);
+  if (guarded)
+    return {
+      ok: false,
+      error: `${guarded} est un domaine protégé de l'agence : l'outil n'y touche jamais. Choisissez le domaine du client.`,
     };
   const taken = await prisma.domain.findFirst({
     where: { fqdn: d.fqdn, siteId: { not: siteId }, site: { status: { not: "draft" } } },

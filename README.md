@@ -2,7 +2,7 @@
 
 Outil web interne de l'agence AUSCII pour mettre en ligne, en quelques clics, les sites vitrine créés avec Claude Code : choix du domaine, dépôt d'un `.zip`, préproduction, publication.
 
-> État du projet : **v1 développée (phases 0 à 8), pas encore en production**. Une passe de corrections avant mise en service a suivi l'audit de septembre 2026 ; reste l'installation du pilote avec les vrais comptes, en suivant la checklist de validation du runbook. Parcours complet en mode démo, déploiement réel SSH + Caddy, Gandi (domaines et DNS), Scaleway (serveurs), GitHub (un dépôt privé par site), Resend (formulaires et alertes), Claude (rapport de relecture) et pile Docker du pilote avec son runbook d'exploitation. Installation : `infra/pilot/install.sh`, procédures et checklists dans `docs/runbook.md`.
+> État du projet : **v1 développée (phases 0 à 8), pas encore en production**. Une passe de corrections avant mise en service a suivi l'audit de septembre 2026 ; reste l'installation du pilote avec les vrais comptes, en suivant la checklist de validation du runbook. Parcours complet en mode démo, déploiement réel SSH + Caddy, OVH (domaines et DNS), Scaleway (serveurs), GitHub (un dépôt privé par site), Resend (formulaires et alertes), Claude (rapport de relecture) et pile Docker du pilote avec son runbook d'exploitation. Installation : `infra/pilot/install.sh`, procédures et checklists dans `docs/runbook.md`.
 
 ## Démarrer
 
@@ -28,7 +28,7 @@ Connexion sur http://localhost:3000 avec `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Voir 
 
 ## En une phrase par étape
 
-1. **Domaine** : le gérant saisit le domaine, l'outil vérifie la disponibilité chez Gandi et choisit le serveur.
+1. **Domaine** : le gérant saisit le domaine, l'outil vérifie la disponibilité et le prix chez OVH et choisit le serveur.
 2. **Provisioning** : commande du serveur si besoin, achat du domaine (après confirmation), DNS, repo GitHub, vhost.
 3. **Site** : dépôt du `.zip`, vérification automatique, prévisualisation, rapport Claude.
 4. **Mise en ligne** : préproduction sur `client.preview.auscii.fr`, puis publication sur le domaine.

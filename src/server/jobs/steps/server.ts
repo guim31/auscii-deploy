@@ -64,7 +64,7 @@ export async function nextServerName(demo: boolean): Promise<string> {
 function cloudInit(settings: Settings) {
   return cloudInitFor({
     sshPublicKey: settings.sshPublicKey || "(clé du pilote non générée)",
-    acmeEmail: settings.gandiContact.email || `admin@${settings.techDomain}`,
+    acmeEmail: settings.domainContact.email || `admin@${settings.techDomain}`,
   });
 }
 

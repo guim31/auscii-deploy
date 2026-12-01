@@ -2,22 +2,26 @@
 
 ## Décisions de cadrage
 
-| Sujet                  | Décision                                                                                                                                                                                                                                                                |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Réalité                | Vraies intégrations dès la v1, **mode démo débrayable** (mocks)                                                                                                                                                                                                         |
-| Type de sites          | Statique (HTML/CSS/JS, ou site buildé). Architecture prête pour Docker en v2                                                                                                                                                                                            |
-| Source du site         | Upload d'un `.zip` produit localement avec Claude Code                                                                                                                                                                                                                  |
-| Stack de l'outil       | Next.js + TypeScript                                                                                                                                                                                                                                                    |
-| Orchestration VPS      | SSH direct + Caddy (HTTPS automatique). Pas de VitoDeploy                                                                                                                                                                                                               |
-| Domaines               | Gandi : vérification, **achat avec confirmation explicite**, LiveDNS                                                                                                                                                                                                    |
-| VPS                    | Scaleway, offre DEV1-S par défaut. Commandés automatiquement par l'outil quand la capacité (mesurée) est atteinte                                                                                                                                                       |
-| Capacité               | Par métriques relevées en SSH (CPU, mémoire, disque, nombre de sites), seuils configurables, plafond de sécurité. Pas de limite fixe                                                                                                                                    |
-| Versionnement          | Un repo GitHub privé par site, branches `staging` / `production`. L'outil s'authentifie comme GitHub App sur l'organisation AUSCII ; les gérants n'ont pas besoin de compte GitHub                                                                                      |
-| Domaine technique      | `auscii.com` (OVH, avec les emails) n'est jamais touché. Un domaine technique dédié chez Gandi porte l'outil (`deploy.…`) ; un second domaine porte les préproductions (`client.preview.…`), pour que le code des sites clients ne partage jamais le domaine de l'outil |
-| Formulaires de contact | Service intégré à l'outil, email via un fournisseur transactionnel                                                                                                                                                                                                      |
-| Préproduction          | `<client>.preview.<domaine des préproductions>`, protégée par lien secret                                                                                                                                                                                               |
-| Hébergement de l'outil | VPS pilote dédié, Docker, connexion email + mot de passe                                                                                                                                                                                                                |
-| Étape 3 du wizard      | Upload + vérification automatique + rapport Claude API, prévisualisation iFrame                                                                                                                                                                                         |
+| Sujet                  | Décision                                                                                                                                                                                                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Réalité                | Vraies intégrations dès la v1, **mode démo débrayable** (mocks)                                                                                                                                                                                                                |
+| Type de sites          | Statique (HTML/CSS/JS, ou site buildé). Architecture prête pour Docker en v2                                                                                                                                                                                                   |
+| Source du site         | Upload d'un `.zip` produit localement avec Claude Code                                                                                                                                                                                                                         |
+| Stack de l'outil       | Next.js + TypeScript                                                                                                                                                                                                                                                           |
+| Orchestration VPS      | SSH direct + Caddy (HTTPS automatique). Pas de VitoDeploy                                                                                                                                                                                                                      |
+| Domaines               | OVH (décision du 01/12/2026, voir plus bas) : vérification, **achat avec confirmation explicite**, DNS. Un seul registrar, sans comparatif dans l'interface                                                                                                                    |
+| VPS                    | Scaleway, offre DEV1-S par défaut. Commandés automatiquement par l'outil quand la capacité (mesurée) est atteinte                                                                                                                                                              |
+| Capacité               | Par métriques relevées en SSH (CPU, mémoire, disque, nombre de sites), seuils configurables, plafond de sécurité. Pas de limite fixe                                                                                                                                           |
+| Versionnement          | Un repo GitHub privé par site, branches `staging` / `production`. L'outil s'authentifie comme GitHub App sur l'organisation AUSCII ; les gérants n'ont pas besoin de compte GitHub                                                                                             |
+| Domaine technique      | `auscii.com` (OVH, avec les emails) n'est jamais touché. Un domaine technique dédié, acheté chez OVH, porte l'outil (`deploy.…`) ; un second domaine porte les préproductions (`client.preview.…`), pour que le code des sites clients ne partage jamais le domaine de l'outil |
+| Formulaires de contact | Service intégré à l'outil, email via un fournisseur transactionnel                                                                                                                                                                                                             |
+| Préproduction          | `<client>.preview.<domaine des préproductions>`, protégée par lien secret                                                                                                                                                                                                      |
+| Hébergement de l'outil | VPS pilote dédié, Docker, connexion email + mot de passe                                                                                                                                                                                                                       |
+| Étape 3 du wizard      | Upload + vérification automatique + rapport Claude API, prévisualisation iFrame                                                                                                                                                                                                |
+
+### Registrar : OVH à la place de Gandi (décision du 01/12/2026)
+
+L'outil achète les domaines et écrit les DNS chez **OVH**, et non plus chez Gandi : Gandi facture le `.fr` environ trois fois plus cher (23,98 € TTC par an contre 7,79 € chez OVH). L'outil n'était pas encore en production et aucun domaine n'existait chez Gandi : rien à migrer. Le registrar est un **compte OVH dédié à l'outil**, au nom d'AUSCII, distinct du compte qui détient `auscii.com` et ses emails : les clés d'API de l'outil ne peuvent ainsi jamais toucher `auscii.com`. Il est configuré dans Paramètres > Services connectés, et les domaines techniques `auscii.fr` et `auscii-preview.fr` y sont achetés à la main. En plus, un réglage « domaines protégés » (`auscii.com` par défaut) fait refuser à l'adaptateur tout achat et toute écriture sur ces domaines. Le titulaire des domaines achetés est ce compte (raison sociale et SIREN réglés chez OVH). Il n'y a **pas de comparatif de registrars** dans l'interface : le gérant tape le domaine, voit la disponibilité et le prix, confirme ; seuls les libellés nomment OVH.
 
 ## Dashboard
 
@@ -43,8 +47,8 @@
 ### Étape 1 : Domaine
 
 - Nom du client (génère un identifiant `slug` utilisé partout : repo, dossier serveur, sous-domaine preview).
-- Domaine souhaité : vérification de disponibilité Gandi en direct, prix affiché, suggestions d'extensions (`.fr`, `.com`).
-- Cas « ce domaine existe déjà » : pas d'achat. S'il est dans le compte Gandi de l'agence avec LiveDNS, l'outil écrit les DNS ; sinon, les enregistrements à créer sont affichés.
+- Domaine souhaité : vérification de disponibilité OVH en direct, prix affiché, suggestions d'extensions (`.fr`, `.com`).
+- Cas « ce domaine existe déjà » : pas d'achat. S'il est dans le compte OVH de l'agence avec les DNS d'OVH, l'outil écrit les DNS ; sinon, les enregistrements à créer sont affichés.
 - Email destinataire des formulaires de contact.
 - Serveur choisi automatiquement : carte d'information « Serveur : vps-02 (12 sites) » ou « Un nouveau serveur sera commandé (≈ X €/mois) », avec confirmation par un admin dans ce second cas.
 
@@ -81,9 +85,9 @@ Console en temps réel, vrais logs, étapes reprises en cas d'erreur :
 
 ## Paramètres
 
-- **Intégrations** : Gandi, Scaleway, GitHub (organisation), Resend, Anthropic. Clés stockées chiffrées, jamais renvoyées au navigateur, bouton « Tester la connexion ».
+- **Intégrations** : OVH, Scaleway, GitHub (organisation), Resend, Anthropic. Clés stockées chiffrées, jamais renvoyées au navigateur, bouton « Tester la connexion ».
 - **Serveurs** : liste, jauges CPU / mémoire / disque, bouton « Commander un serveur » (admin, avec prix), relevé des métriques à la demande, retrait d'un serveur vide.
-- **Agence** : domaine technique et sous-domaine de preview, offre et zone Scaleway par défaut, contact Gandi (obligatoire pour l'achat), seuils de capacité.
+- **Agence** : domaine technique et sous-domaine de preview, offre et zone Scaleway par défaut, email de contact technique (le titulaire des domaines est le compte OVH de l'outil), domaines protégés (`auscii.com` par défaut : jamais achetés ni modifiés, refusés pour un site), seuils de capacité.
 - **Utilisateurs** : 2 à 5 comptes, rôles `admin` (paramètres, achats) et `gérant` (déploiements).
 
 ## Mode démo

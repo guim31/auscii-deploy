@@ -23,7 +23,7 @@ const ITEMS = [
   {
     href: "/settings/integrations",
     label: "Services connectés",
-    hint: "Gandi, Scaleway, GitHub…",
+    hint: "OVH, Scaleway, GitHub…",
     icon: PlugIcon,
     admin: true,
   },

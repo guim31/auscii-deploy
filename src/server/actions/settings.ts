@@ -14,8 +14,8 @@ import { resetDemo, seedDemo } from "../demo/seed";
 import { collectAllMetrics } from "../jobs/maintenance";
 import { createUserWithPassword } from "../users";
 import { PASSWORD_MIN_LENGTH } from "../auth";
-import { normalizeGandiPhone } from "../providers/domain/gandi";
 import { mergeIntegrationFields } from "../integrations";
+import { protectedDomainOf } from "../providers/domain/protected";
 import { matchesCurrentMode, OTHER_MODE_ERROR } from "../mode";
 import { isValidFqdn } from "@/lib/slug";
 
@@ -102,21 +102,13 @@ export async function testIntegrationAction(
   let message: string;
   let ok = true;
   try {
-    if (provider === "gandi") {
+    if (provider === "ovh") {
       const { loadCredentials } = await import("../providers");
-      const { GandiProvider } = await import("../providers/domain/gandi");
-      const creds = await loadCredentials("gandi");
-      const me = await new GandiProvider(creds).whoAmI();
-      const org = creds?.organizationId
-        ? me.organizations.find((o) => o.id === creds.organizationId)
-        : undefined;
-      const orgs = me.organizations.map((o) => `${o.name ?? o.id} (${o.id})`).join(", ");
-      if (creds?.organizationId && !org) {
-        ok = false;
-        message = `Jeton valide (${me.user}) mais l'organisation ${creds.organizationId} est introuvable. Organisations visibles : ${orgs || "aucune"}.`;
-      } else {
-        message = `Jeton valide (${me.user}). ${org ? `Organisation : ${org.name ?? org.id}.` : `Organisations visibles : ${orgs || "aucune"}.`}`;
-      }
+      const { OvhProvider } = await import("../providers/domain/ovh");
+      const me = await new OvhProvider(await loadCredentials("ovh")).whoAmI();
+      message = `Clés valides : compte OVH ${me.nichandle}${me.organisation ? ` (${me.organisation})` : ""}.`;
+      if (me.subsidiary && me.subsidiary !== "FR")
+        message += ` Attention : compte rattaché à la filiale ${me.subsidiary}, l'outil commande en filiale FR.`;
     } else if (provider === "github") {
       const { loadCredentials } = await import("../providers");
       const { GitHubProvider } = await import("../providers/git/github");
@@ -184,13 +176,13 @@ export type SendingDomainView = {
   status: SendingDomainStatus;
   statusLabel: string;
   records: DnsRecord[];
-  /** true when the records were written to LiveDNS, false when they must be created by hand. */
+  /** true when the records were written to the DNS zone, false when they must be created by hand. */
   dnsWritten: boolean;
 };
 
 /**
  * Declares the tech domain on Resend and writes the SPF/DKIM records through
- * LiveDNS when Gandi is configured. Idempotent; modifies the DNS zone, hence
+ * OVH's DNS when OVH is configured. Idempotent; modifies the DNS zone, hence
  * admin-only with an audit entry.
  */
 export async function setupSendingDomainAction(): Promise<Result<{ domain: SendingDomainView }>> {
@@ -212,13 +204,15 @@ export async function setupSendingDomainAction(): Promise<Result<{ domain: Sendi
   try {
     const { loadCredentials } = await import("../providers");
     const { ResendProvider } = await import("../providers/mail/resend");
-    const { GandiProvider } = await import("../providers/domain/gandi");
+    const { OvhProvider } = await import("../providers/domain/ovh");
     const resend = new ResendProvider(await loadCredentials("resend"));
     let domain = await resend.ensureSendingDomain(settings.techDomain);
-    const gandi = await loadCredentials("gandi");
+    const ovh = await loadCredentials("ovh");
     let dnsWritten = false;
-    if (gandi?.apiKey && domain.records.length > 0) {
-      await new GandiProvider(gandi).setRecords(settings.techDomain, domain.records);
+    if (ovh?.applicationKey && domain.records.length > 0) {
+      await new OvhProvider(ovh, undefined, {
+        protectedDomains: settings.protectedDomains,
+      }).setRecords(settings.techDomain, domain.records);
       dnsWritten = true;
     }
     if (domain.status !== "verified") domain = await resend.verifyDomain(domain.id);
@@ -277,6 +271,18 @@ const domainField = (label: string) =>
 const agencySchema = z.object({
   agencyName: z.string().trim().min(1, "Nom de l'agence requis").max(80),
   techDomain: domainField("Domaine technique"),
+  protectedDomains: z
+    .string()
+    .transform((v) =>
+      v
+        .split(/[\s,;]+/)
+        .map((d) => d.trim().toLowerCase())
+        .filter(Boolean),
+    )
+    .refine(
+      (list) => list.every((d) => isValidFqdn(d)),
+      "Domaines protégés : noms de domaine séparés par des virgules (exemple : auscii.com)",
+    ),
   previewDomain: domainField("Domaine des préproductions").or(z.literal("")),
   previewSubdomain: z
     .string()
@@ -286,27 +292,7 @@ const agencySchema = z.object({
   defaultOffer: z.string().trim().min(1, "Offre par défaut requise").max(30),
   defaultZone: z.string().trim().min(1, "Zone par défaut requise").max(30),
   alertEmail: z.string().trim().email("Adresse des alertes invalide").or(z.literal("")),
-  gandiOrganizationId: z.string().max(120),
-  gandiEmail: z.string().trim().email("Email du contact Gandi invalide").or(z.literal("")),
-  gandiOrgName: z.string().max(120),
-  gandiGivenName: z.string().max(80),
-  gandiFamilyName: z.string().max(80),
-  gandiPhone: z
-    .string()
-    .trim()
-    .transform((v) => (v === "" ? "" : (normalizeGandiPhone(v) ?? `invalide:${v}`)))
-    .refine(
-      (v) => !v.startsWith("invalide:"),
-      "Téléphone illisible : indiquez-le au format international, ex. +33.612345678",
-    ),
-  gandiStreet: z.string().max(200),
-  gandiZip: z.string().max(20),
-  gandiCity: z.string().max(80),
-  gandiCountry: z.string().regex(/^[A-Za-z]{2}$/, "Pays sur 2 lettres (FR)"),
-  gandiSiren: z
-    .string()
-    .transform((v) => v.replace(/\s/g, ""))
-    .refine((v) => v === "" || /^\d{9}$/.test(v), "SIREN : 9 chiffres"),
+  contactEmail: z.string().trim().email("Email de contact technique invalide").or(z.literal("")),
   diskUsedPctMax: percent("Disque max", 50, 99),
   ramUsedPctMax: percent("Mémoire max", 50, 99),
   loadPerVcpuMax: z.preprocess(
@@ -368,24 +354,22 @@ export async function saveAgencyAction(input: Record<string, string>): Promise<R
   }
   await setSetting("agencyName", d.agencyName);
   await setSetting("alertEmail", d.alertEmail);
+  const clash = [d.techDomain, d.previewDomain]
+    .filter(Boolean)
+    .find((name) => protectedDomainOf(name, d.protectedDomains));
+  if (clash)
+    return {
+      ok: false,
+      error: `${clash} est un domaine protégé : l'outil ne pourrait pas y écrire ses réglages DNS.`,
+    };
+  await setSetting("protectedDomains", d.protectedDomains);
   await setSetting("techDomain", d.techDomain);
   await setSetting("previewDomain", d.previewDomain);
   await setSetting("previewSubdomain", d.previewSubdomain);
   await setSetting("defaultOffer", d.defaultOffer);
   await setSetting("defaultZone", d.defaultZone);
-  await setSetting("gandiContact", {
-    organizationId: d.gandiOrganizationId,
-    email: d.gandiEmail,
-    orgName: d.gandiOrgName,
-    givenName: d.gandiGivenName,
-    familyName: d.gandiFamilyName,
-    phone: d.gandiPhone,
-    street: d.gandiStreet,
-    zip: d.gandiZip,
-    city: d.gandiCity,
-    country: d.gandiCountry.toUpperCase(),
-    siren: d.gandiSiren,
-  });
+  // The other fields of the contact are kept: the holder is the OVH account itself.
+  await setSetting("domainContact", { ...current.domainContact, email: d.contactEmail });
   const capacity: Settings["capacity"] = {
     ...current.capacity,
     diskUsedPctMax: d.diskUsedPctMax,

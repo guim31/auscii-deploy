@@ -8,25 +8,26 @@ avant mise en service (phase 8 bis) a suivi l'audit de septembre 2026. La **v2**
 commence à la phase 9 et se limite à l'espace client de relecture, cadré dans
 `scope-v2.md`. La numérotation des phases continue.
 
-| Phase | Livrable                                                                                                                    | Critère de fin                                                                   | État      |
-| ----- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------- |
-| 0     | Documents de cadrage (`docs/`, `CLAUDE.md`)                                                                                 | Validés, aucun code                                                              | Fait      |
-| 1     | Squelette Next.js, Prisma, auth, layout, parcours complet en **mode démo** (dashboard, wizard 4 étapes, console SSE, mocks) | Démo cliquable identique au futur réel                                           | Fait      |
-| 2     | Déploiement réel SSH + Caddy sur un VPS existant : staging, production, rollback, captures Playwright, contrôle HTTPS       | Un site statique en ligne en HTTPS depuis l'outil                                | Fait      |
-| 3     | Gandi réel : vérification, achat avec confirmation, LiveDNS (production et preview)                                         | Domaine acheté et pointé depuis l'outil                                          | Fait      |
-| 4     | Scaleway réel : commande automatique, cloud-init, gestion de capacité                                                       | Nouveau serveur commandé et prêt sans intervention                               | Fait      |
-| 5     | GitHub réel (GitHub App sur l'organisation) : repo par site, promotion, tags                                                | Historique visible sur GitHub                                                    | Fait      |
-| 6     | Resend réel pour les formulaires et notifications                                                                           | Email reçu depuis un site en production                                          | Fait      |
-| 7     | Analyse Claude API à l'étape 3                                                                                              | Rapport réel affiché                                                             | Fait      |
-| 8     | Docker Compose du pilote, runbook complet, durcissement, e2e                                                                | Installation reproductible sur un VPS neuf                                       | À valider |
-| 8 bis | Corrections avant mise en service (audit de septembre 2026)                                                                 | Checklist de validation du runbook passée sur un VPS neuf avec les vrais comptes | En cours  |
-| 9     | **v2** — Espace client de relecture : commentaires ancrés sur la préproduction                                              | Un client commente depuis son lien, le gérant voit les retours dans l'outil      | À faire   |
+| Phase | Livrable                                                                                                                    | Critère de fin                                                                    | État      |
+| ----- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------- |
+| 0     | Documents de cadrage (`docs/`, `CLAUDE.md`)                                                                                 | Validés, aucun code                                                               | Fait      |
+| 1     | Squelette Next.js, Prisma, auth, layout, parcours complet en **mode démo** (dashboard, wizard 4 étapes, console SSE, mocks) | Démo cliquable identique au futur réel                                            | Fait      |
+| 2     | Déploiement réel SSH + Caddy sur un VPS existant : staging, production, rollback, captures Playwright, contrôle HTTPS       | Un site statique en ligne en HTTPS depuis l'outil                                 | Fait      |
+| 3     | Registrar réel : vérification, achat avec confirmation, DNS (production et preview). Gandi à l'origine, OVH depuis la 8 ter | Domaine acheté et pointé depuis l'outil                                           | Fait      |
+| 4     | Scaleway réel : commande automatique, cloud-init, gestion de capacité                                                       | Nouveau serveur commandé et prêt sans intervention                                | Fait      |
+| 5     | GitHub réel (GitHub App sur l'organisation) : repo par site, promotion, tags                                                | Historique visible sur GitHub                                                     | Fait      |
+| 6     | Resend réel pour les formulaires et notifications                                                                           | Email reçu depuis un site en production                                           | Fait      |
+| 7     | Analyse Claude API à l'étape 3                                                                                              | Rapport réel affiché                                                              | Fait      |
+| 8     | Docker Compose du pilote, runbook complet, durcissement, e2e                                                                | Installation reproductible sur un VPS neuf                                        | À valider |
+| 8 bis | Corrections avant mise en service (audit de septembre 2026)                                                                 | Checklist de validation du runbook passée sur un VPS neuf avec les vrais comptes  | En cours  |
+| 8 ter | Registrar OVH à la place de Gandi (décision du 01/12/2026) : `OvhProvider`, réglages et docs                                | Checklist de la phase 3 (registrar OVH) du runbook passée avec le compte OVH réel | En cours  |
+| 9     | **v2** — Espace client de relecture : commentaires ancrés sur la préproduction                                              | Un client commente depuis son lien, le gérant voit les retours dans l'outil       | À faire   |
 
 ## Ce que la phase 1 contient
 
 - Toute l'architecture : Next.js 16, Prisma, PostgreSQL, better-auth, pg-boss, worker, adaptateurs réel/mock, chiffrement des secrets.
 - Le parcours complet en mode démo : connexion, wizard 4 étapes, console temps réel, dépôt et analyse d'un vrai `.zip`, prévisualisation, préproduction, production, tableau de bord, page site avec historique, retour arrière et messages, paramètres.
-- Les coquilles des intégrations réelles (`GandiProvider`, `ScalewayProvider`, `GitHubProvider`, `ResendProvider`, `AnthropicProvider`, `SshServerAgent`) répondent « non configuré » : chaque phase suivante remplit une coquille sans toucher au reste.
+- Les coquilles des intégrations réelles (`DomainProvider`, `ScalewayProvider`, `GitHubProvider`, `ResendProvider`, `AnthropicProvider`, `SshServerAgent`) répondent « non configuré » : chaque phase suivante remplit une coquille sans toucher au reste.
 - Tests unitaires (chiffrement, capacité, extraction, analyse, Caddy) et d'intégration (pipelines complets contre une base réelle), e2e Playwright en mode démo.
 
 ## Vérification
@@ -41,14 +42,19 @@ commence à la phase 9 et se limite à l'espace client de relecture, cadré dans
 - Agent SSH réel (`ssh2`) : connexion avec la clé du pilote et vérification de la clé d'hôte, envoi des releases en `tar.gz`, bascule atomique, configuration Caddy validée avant rechargement, métriques, contrôle TLS.
 - Clés SSH générées ou importées depuis l'interface, script d'installation `infra/bootstrap-server.sh` partagé avec le cloud-init de la phase 4, enregistrement d'un serveur existant.
 - Captures d'écran Chromium des sites publiés.
-- Mode réel partiel : sans Gandi ni GitHub, les étapes correspondantes sont ignorées avec avertissement et les enregistrements DNS attendus sont affichés.
+- Mode réel partiel : sans registrar ni GitHub, les étapes correspondantes sont ignorées avec avertissement et les enregistrements DNS attendus sont affichés.
 
 ## Ce que la phase 3 contient
 
-- `GandiProvider` réel sur l'API v5 : disponibilité et prix, achat validé à blanc puis exécuté, suivi jusqu'à l'enregistrement, renouvellement automatique, LiveDNS, liste des domaines, test du jeton.
-- Contact propriétaire complet dans Paramètres > Agence (l'agence est propriétaire des domaines).
+- Registrar réel (d'abord Gandi, remplacé par OVH en phase 8 ter) : disponibilité et prix, achat validé à blanc puis exécuté, suivi jusqu'à l'enregistrement, renouvellement automatique, DNS, liste des domaines, test des clés.
 - Job quotidien `domain.refresh` et alerte d'expiration sur le tableau de bord.
-- Tests sur réponses simulées de l'API, test live optionnel en lecture seule (`TEST_GANDI_TOKEN`).
+- Tests sur réponses simulées de l'API, test live optionnel en lecture seule.
+
+## Ce que la phase 8 ter contient
+
+- `OvhProvider` sur l'API OVH v1 (`eu.api.ovh.com/1.0`), requêtes signées (application key, application secret, consumer key) : disponibilité et prix TTC par panier, achat (rattachement, validation à blanc, refus au-dessus du prix confirmé, paiement par le moyen par défaut), reprise sans double achat (domaine du compte, puis commandes des 30 derniers jours), suivi de la commande, renouvellement automatique, zone DNS avec `refresh`, remplacement des enregistrements de parking d'OVH, redirections email gratuites.
+- Adaptateur Gandi supprimé (l'historique git le garde). Réglage `gandiContact` renommé `domainContact`, l'ancienne clé est lue en repli ; intégration `gandi` remplacée par `ovh`.
+- Tests sur réponses simulées de l'API, test live optionnel en lecture seule (`TEST_OVH_*`).
 
 ## Ce que la phase 4 contient
 
@@ -63,7 +69,7 @@ commence à la phase 9 et se limite à l'espace client de relecture, cadré dans
 
 ## Ce que la phase 6 contient
 
-- `ResendProvider` réel : envoi transactionnel, gestion du domaine d'envoi (déclaration, enregistrements SPF/DKIM écrits dans LiveDNS quand Gandi est configuré, vérification), test de la clé.
+- `ResendProvider` réel : envoi transactionnel, gestion du domaine d'envoi (déclaration, enregistrements SPF/DKIM écrits dans la zone DNS quand le registrar est configuré, vérification), test de la clé.
 - File `mail.send` avec reprise : la route `/api/forms` enregistre le message et répond immédiatement, le worker envoie l'email et marque `emailedAt` ; un message non transmis est signalé sur la page du site avec un bouton « Renvoyer ».
 - Alertes à l'agence (`Alert`, une par sujet et par jour) : domaine qui expire sous 30 jours, contrôle HTTPS en échec, déploiement en erreur. Adresse dans Paramètres > Agence.
 - Bouton « Corriger les formulaires » à l'étape 3 : réécrit `action`, `method="post"` et ajoute le champ honeypot dans la release, puis relance l'analyse.
@@ -107,7 +113,7 @@ Cadrage complet dans `scope-v2.md`. Les briques prévues :
 
 ## Prérequis à réunir avant la phase 2
 
-- Un domaine technique acheté chez Gandi (ex. `auscii.fr`) et saisi dans Paramètres > Agence.
+- Un domaine technique acheté chez OVH (ex. `auscii.fr`) et saisi dans Paramètres > Agence.
 - Un VPS de test Scaleway (DEV1-S, Debian 12) accessible en SSH pour valider le déploiement réel.
 - Une organisation GitHub AUSCII avec une GitHub App installée (phase 5).
 

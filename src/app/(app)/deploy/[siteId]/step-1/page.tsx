@@ -20,8 +20,8 @@ export default async function Step1Page({ params }: { params: Promise<{ siteId: 
     redirect(`/deploy/${siteId}/step-2`);
 
   const placement = await placementForSite(siteId);
-  const gandiConfigured =
-    site.isDemo || Boolean(await prisma.integration.findUnique({ where: { provider: "gandi" } }));
+  const registrarConfigured =
+    site.isDemo || Boolean(await prisma.integration.findUnique({ where: { provider: "ovh" } }));
   const view: PlacementView =
     placement.kind === "existing"
       ? {
@@ -48,7 +48,7 @@ export default async function Step1Page({ params }: { params: Promise<{ siteId: 
     <DomainStep
       siteId={site.id}
       isAdmin={user.role === "admin"}
-      gandiConfigured={gandiConfigured}
+      registrarConfigured={registrarConfigured}
       placement={view}
       initial={{
         clientName: site.clientName,

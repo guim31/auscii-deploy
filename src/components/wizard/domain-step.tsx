@@ -42,9 +42,9 @@ export function DomainStep({
   initial,
   placement,
   isAdmin,
-  gandiConfigured,
+  registrarConfigured,
 }: {
-  gandiConfigured: boolean;
+  registrarConfigured: boolean;
   siteId: string;
   initial: {
     clientName: string;
@@ -60,7 +60,7 @@ export function DomainStep({
 }) {
   const router = useRouter();
   const [domainChoice, setDomainChoice] = useState<DomainChoice | null>(
-    !gandiConfigured ? "owned" : initial.fqdn ? (initial.owned ? "owned" : "buy") : null,
+    !registrarConfigured ? "owned" : initial.fqdn ? (initial.owned ? "owned" : "buy") : null,
   );
   const [fqdn, setFqdn] = useState(initial.fqdn);
   const [emailChoice, setEmailChoice] = useState<EmailChoice | null>(
@@ -162,10 +162,10 @@ export function DomainStep({
             {
               value: "buy",
               label: "Non, il faut en acheter un",
-              hint: gandiConfigured
-                ? "Acheté chez Gandi depuis l'outil, renouvelé chaque année."
-                : "Indisponible : Gandi n'est pas encore connecté (Paramètres, Services connectés).",
-              disabled: !gandiConfigured,
+              hint: registrarConfigured
+                ? "Acheté chez OVH depuis l'outil, renouvelé chaque année."
+                : "Indisponible : OVH n'est pas encore connecté (Paramètres, Services connectés).",
+              disabled: !registrarConfigured,
             },
             {
               value: "owned",
@@ -282,8 +282,8 @@ export function DomainStep({
               onChange={(e) => setFqdn(e.target.value)}
             />
             <p className="text-muted-foreground text-xs">
-              S'il n'est pas dans le compte Gandi de l'agence, la page du site indiquera les
-              réglages à faire chez son fournisseur.
+              S'il n'est pas dans le compte OVH de l'agence, la page du site indiquera les réglages
+              à faire chez son fournisseur.
             </p>
           </div>
         )}
@@ -361,8 +361,8 @@ export function DomainStep({
               {emailChoice === "domain" && (
                 <p className="text-muted-foreground text-xs">
                   L'adresse qu'il consulte déjà. L'outil crée {localPart || "contact"}@{normalized}{" "}
-                  chez Gandi pendant la préparation : tout ce qui y arrive (formulaire du site,
-                  emails de ses clients) est renvoyé ici. Aucune boîte mail à gérer.
+                  chez OVH pendant la préparation : tout ce qui y arrive (formulaire du site, emails
+                  de ses clients) est renvoyé ici. Aucune boîte mail à gérer.
                 </p>
               )}
             </div>
