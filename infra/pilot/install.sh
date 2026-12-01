@@ -329,7 +329,7 @@ cat <<EOF
      (les certificats sont émis dans la minute).
   2. Paramètres > Agence : domaine technique, domaine des préproductions, contact
      propriétaire, email des alertes.
-  3. Paramètres > Intégrations : clés Gandi, Scaleway, GitHub, Resend, Anthropic, puis « Tester ».
+  3. Paramètres > Intégrations : clés OVH, Scaleway, GitHub, Resend, Anthropic, puis « Tester ».
   4. Paramètres > Intégrations : générer la paire de clés SSH du pilote.
   5. Surveillance : docs/runbook.md, « Surveillance du pilote » (BACKUP_PING_URL, /api/health).
 

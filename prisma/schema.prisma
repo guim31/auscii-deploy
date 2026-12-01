@@ -40,6 +40,12 @@ enum DomainOrderStatus {
   failed
 }
 
+enum MailAliasStatus {
+  none
+  active
+  failed
+}
+
 enum DeployKind {
   provision
   deploy
@@ -197,6 +203,8 @@ model Site {
   stagingReleaseId String?
   liveReleaseId    String?
   lastPublishedAt  DateTime?
+  /// Monthly subscription the client pays the agency, in euros excl. VAT (entered by hand).
+  monthlyFee       Float?
   isDemo           Boolean          @default(false)
   createdById      String?
   createdAt        DateTime         @default(now())
@@ -216,7 +224,7 @@ model Domain {
   siteId        String            @unique
   site          Site              @relation(fields: [siteId], references: [id], onDelete: Cascade)
   fqdn          String
-  registrar     String            @default("gandi")
+  registrar     String            @default("ovh")
   owned         Boolean           @default(false)
   orderId       String?
   orderStatus   DomainOrderStatus @default(none)
@@ -226,8 +234,33 @@ model Domain {
   dnsConfigured Boolean           @default(false)
   autorenew     Boolean           @default(false)
   lastCheckedAt DateTime?
+  /// Contact address on the domain (local part, e.g. "contact"), forwarded to mailAliasTo.
+  mailAlias       String?
+  mailAliasTo     String?
+  mailAliasStatus MailAliasStatus @default(none)
+  mailAliasError  String?
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
+}
+
+// ---------- Finances ----------
+
+enum ExpensePeriod {
+  monthly
+  yearly
+}
+
+/// A recurring cost of the agency for this activity (subscription, tool…), entered by hand.
+/// Servers and domain names are counted automatically and do not belong here.
+model Expense {
+  id        String        @id @default(cuid())
+  label     String
+  amount    Float
+  period    ExpensePeriod @default(monthly)
+  note      String?
+  isDemo    Boolean       @default(false)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
 }
 
 model Release {

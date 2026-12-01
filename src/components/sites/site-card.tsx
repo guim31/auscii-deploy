@@ -3,14 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
+  AlertTriangleIcon,
+  ArrowRightIcon,
+  CircleCheckIcon,
   ExternalLinkIcon,
   EyeIcon,
-  LockIcon,
-  ServerIcon,
-  ShieldCheckIcon,
-  ShieldAlertIcon,
 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,157 +18,124 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { SiteStatusBadge } from "@/components/app/status-badge";
-import { formatDate, formatDateTime, daysUntil } from "@/lib/format";
+import { SiteThumbnail, type Thumbnail } from "@/components/sites/site-thumbnail";
+import { relativeTime } from "@/lib/format";
+import { siteHealth } from "@/lib/site-health";
+import { cn } from "@/lib/utils";
 import type { SiteStatus } from "@prisma/client";
 
 export type SiteCardData = {
   id: string;
   clientName: string;
   domain: string | null;
-  previewHost: string | null;
-  previewToken: string;
   status: SiteStatus;
-  serverName: string | null;
-  screenshot: boolean;
+  thumbnail: Thumbnail;
+  previewSrc: string | null;
   lastPublishedAt: string | null;
-  ssl: { ok: boolean; issuer: string | null; expiresAt: string | null } | null;
+  ssl: { ok: boolean; expiresAt: string | null } | null;
   domainExpiresAt: string | null;
   domainAutorenew: boolean;
-  liveReleaseId: string | null;
-  stagingReleaseId: string | null;
   demo: boolean;
-  /**
-   * Signed preview URL of the live (else staging) release, from previewUrl()
-   * on the server. Without it the card goes through /api/preview/<id>/, which
-   * checks the session and redirects to the same signed URL.
-   */
-  previewUrl?: string | null;
 };
 
 export function SiteCard({ site }: { site: SiteCardData }) {
   const [open, setOpen] = useState(false);
-  const previewReleaseId = site.liveReleaseId ?? site.stagingReleaseId;
-  const previewSrc =
-    site.previewUrl ?? (previewReleaseId ? `/api/preview/${previewReleaseId}/` : null);
   const liveUrl = site.domain ? `https://${site.domain}` : null;
-  const days = daysUntil(site.ssl?.expiresAt);
-  const domainDays = daysUntil(site.domainExpiresAt);
-  const domainWarning = domainDays !== null && domainDays < 30 && !site.domainAutorenew;
+  const [health] = siteHealth(site);
 
   return (
-    <Card className="gap-0 overflow-hidden py-0">
-      <div className="bg-muted relative aspect-[16/10]">
-        {site.screenshot ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={`/api/screenshots/${site.id}`}
-            alt={`Aperçu de ${site.clientName}`}
-            className="size-full object-cover"
-          />
-        ) : (
-          <div className="text-muted-foreground flex size-full items-center justify-center text-sm">
-            Pas encore de capture
-          </div>
+    <Card className="group gap-0 overflow-hidden py-0 transition-shadow hover:shadow-md">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        disabled={!site.previewSrc}
+        className="relative block cursor-zoom-in border-b text-left disabled:cursor-default"
+        aria-label={`Voir le site ${site.clientName}`}
+      >
+        <SiteThumbnail thumbnail={site.thumbnail} title={site.clientName} />
+        {site.previewSrc && (
+          <span className="bg-foreground/0 group-hover:bg-foreground/25 absolute inset-0 flex items-center justify-center transition-colors">
+            <span className="bg-card text-foreground flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
+              <EyeIcon className="size-3.5" /> Voir le site
+            </span>
+          </span>
         )}
-        <div className="absolute top-2 left-2">
-          <SiteStatusBadge status={site.status} />
-        </div>
-      </div>
-      <CardContent className="flex flex-col gap-3 py-4">
+      </button>
+      <div className="flex flex-1 flex-col gap-3 p-5">
         <div>
-          <Link href={`/sites/${site.id}`} className="font-semibold hover:underline">
+          <Link
+            href={`/sites/${site.id}`}
+            className="font-display text-lg leading-tight font-semibold hover:underline"
+          >
             {site.clientName}
           </Link>
-          <div className="text-muted-foreground truncate text-sm">
-            {site.domain ?? "Domaine à définir"}
-          </div>
+          {liveUrl && !site.demo ? (
+            <a
+              href={liveUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-muted-foreground hover:text-foreground flex items-center gap-1 truncate text-sm"
+            >
+              {site.domain} <ExternalLinkIcon className="size-3" />
+            </a>
+          ) : (
+            <div className="text-muted-foreground truncate text-sm">
+              {site.domain ?? "Nom de domaine à choisir"}
+            </div>
+          )}
         </div>
-        <dl className="text-muted-foreground grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-          <dt className="flex items-center gap-1">
-            <ServerIcon className="size-3.5" /> Serveur
-          </dt>
-          <dd className="text-foreground truncate">{site.serverName ?? "—"}</dd>
-          <dt className="flex items-center gap-1">
-            {site.ssl?.ok ? (
-              <ShieldCheckIcon className="text-success size-3.5" />
-            ) : (
-              <ShieldAlertIcon className="size-3.5" />
-            )}{" "}
-            HTTPS
-          </dt>
-          <dd className="text-foreground truncate">
-            {site.ssl?.ok ? (
-              <>
-                {site.ssl.issuer ?? "Valide"}
-                {days !== null && (
-                  <span
-                    className={days < 14 ? "text-destructive ml-1" : "text-muted-foreground ml-1"}
-                  >
-                    · expire le {formatDate(site.ssl.expiresAt)}
-                  </span>
-                )}
-              </>
-            ) : site.status === "live" ? (
-              "Vérification en attente"
-            ) : (
-              "—"
+        {health && (
+          <div
+            className={cn(
+              "flex items-start gap-2 text-sm",
+              health.tone === "ok" && "text-success",
+              health.tone === "warn" && "text-amber-700",
+              health.tone === "danger" && "text-destructive",
             )}
-          </dd>
-          {domainWarning && (
-            <>
-              <dt className="text-destructive">Domaine</dt>
-              <dd className="text-destructive">
-                expire le {formatDate(site.domainExpiresAt)}, renouvellement non automatique
-              </dd>
-            </>
-          )}
-          <dt>Publié</dt>
-          <dd className="text-foreground">
-            {site.lastPublishedAt ? formatDateTime(site.lastPublishedAt) : "Pas encore"}
-          </dd>
-        </dl>
-        <div className="flex flex-wrap gap-2 pt-1">
-          <Button size="sm" variant="outline" onClick={() => setOpen(true)} disabled={!previewSrc}>
-            <EyeIcon /> Voir
-          </Button>
-          {liveUrl && site.status === "live" && !site.demo && (
-            <Button size="sm" variant="ghost" asChild>
-              <a href={liveUrl} target="_blank" rel="noreferrer">
-                <ExternalLinkIcon /> Ouvrir
-              </a>
-            </Button>
-          )}
-          {site.previewHost && site.stagingReleaseId && !site.demo && (
-            <Button size="sm" variant="ghost" asChild>
-              <a
-                href={`https://${site.previewHost}/__preview/${site.previewToken}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <LockIcon /> Préprod
-              </a>
-            </Button>
-          )}
-          <Button size="sm" variant="ghost" asChild className="ml-auto">
-            <Link href={`/sites/${site.id}`}>Détails</Link>
+          >
+            {health.tone === "ok" ? (
+              <CircleCheckIcon className="mt-0.5 size-4 shrink-0" />
+            ) : (
+              <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
+            )}
+            {health.label}
+          </div>
+        )}
+        <div className="mt-auto flex items-center justify-between gap-2 border-t pt-3">
+          <span className="text-muted-foreground text-xs">
+            {site.lastPublishedAt
+              ? `Mis à jour ${relativeTime(site.lastPublishedAt)}`
+              : "Pas encore publié"}
+          </span>
+          <Button size="sm" variant="ghost" asChild>
+            <Link href={`/sites/${site.id}`}>
+              Gérer <ArrowRightIcon />
+            </Link>
           </Button>
         </div>
-      </CardContent>
+      </div>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent wide className="h-[85vh] p-0">
-          <DialogHeader className="border-b px-6 pt-6 pb-4">
-            <DialogTitle>{site.clientName}</DialogTitle>
-            <DialogDescription>
-              {site.domain ?? site.previewHost ?? "Aperçu"} · version{" "}
-              {site.liveReleaseId ? "en ligne" : "en préproduction"}
-            </DialogDescription>
+        <DialogContent wide className="flex h-[90vh] flex-col gap-0 overflow-hidden p-0">
+          <DialogHeader className="shrink-0 flex-row items-center gap-4 border-b px-6 py-4 pr-14">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <DialogTitle>{site.clientName}</DialogTitle>
+              <DialogDescription>
+                {site.domain ?? "Aperçu"} · version actuellement en ligne
+              </DialogDescription>
+            </div>
+            {site.previewSrc && (
+              <Button size="sm" variant="outline" asChild>
+                <a href={site.previewSrc} target="_blank" rel="noreferrer">
+                  <ExternalLinkIcon /> Ouvrir en grand
+                </a>
+              </Button>
+            )}
           </DialogHeader>
-          {previewSrc && (
+          {site.previewSrc && (
             <iframe
-              src={previewSrc}
+              src={site.previewSrc}
               title={`Aperçu de ${site.clientName}`}
-              className="size-full flex-1 rounded-b-xl bg-white"
+              className="min-h-0 w-full flex-1 bg-white"
               sandbox="allow-scripts allow-forms allow-popups allow-modals"
               referrerPolicy="no-referrer"
             />

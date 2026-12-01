@@ -10,7 +10,7 @@ const schema = z.object({
     .regex(/^[0-9a-f]{64}$/i, "APP_ENCRYPTION_KEY must be 32 bytes in hex (openssl rand -hex 32)"),
   DATA_DIR: z.string().default("./data"),
   /**
-   * Origin serving the release previews (e.g. https://apercu.auscii-preview.site).
+   * Origin serving the release previews (e.g. https://apercu.auscii-preview.fr).
    * Must not share the tool's registrable domain. Empty in local development:
    * previews are then served by the tool itself.
    */
@@ -18,7 +18,7 @@ const schema = z.object({
     .string()
     .url()
     .refine((v) => /^https?:\/\/[^/?#]+\/?$/i.test(v), {
-      message: "PREVIEW_ORIGIN must be a bare origin, e.g. https://apercu.auscii-preview.site",
+      message: "PREVIEW_ORIGIN must be a bare origin, e.g. https://apercu.auscii-preview.fr",
     })
     .transform((v) => new URL(v).origin)
     .optional()
@@ -50,7 +50,7 @@ export function productionIssues(v: Env): string[] {
     issues.push("BETTER_AUTH_SECRET: 32 caractères minimum (openssl rand -hex 32).");
   if (v.PREVIEW_ORIGIN && sameSite(v.PREVIEW_ORIGIN, v.APP_URL))
     issues.push(
-      "PREVIEW_ORIGIN: doit être sur un autre domaine que l'outil (ex. apercu.auscii-preview.site), sinon les sites clients partagent ses cookies.",
+      "PREVIEW_ORIGIN: doit être sur un autre domaine que l'outil (ex. apercu.auscii-preview.fr), sinon les sites clients partagent ses cookies.",
     );
   if (!v.APP_URL.startsWith("https://"))
     issues.push("APP_URL: le pilote doit être servi en https (Caddy s'en charge).");
@@ -81,7 +81,7 @@ function previewOriginIssues(v: Env): string[] {
     issues.push("PREVIEW_ORIGIN: l'hôte des aperçus doit être servi en https.");
   if (siteOf(preview.hostname) === siteOf(app.hostname))
     issues.push(
-      "PREVIEW_ORIGIN: utilisez un domaine distinct de celui de l'outil (par ex. apercu.auscii-preview.site).",
+      "PREVIEW_ORIGIN: utilisez un domaine distinct de celui de l'outil (par ex. apercu.auscii-preview.fr).",
     );
   return issues;
 }

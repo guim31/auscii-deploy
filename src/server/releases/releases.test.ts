@@ -258,7 +258,7 @@ describe("analyzeSite", () => {
     expect(a.forms).toHaveLength(2);
     expect(a.forms.filter((f) => f.wired)).toHaveLength(1);
     expect(a.brokenLinks.map((b) => b.href)).toEqual(["missing.html", "hero.jpg"]);
-    expect(a.issues.some((i) => i.message.includes("image(s) sans attribut alt"))).toBe(true);
+    expect(a.issues.some((i) => i.message.includes("image(s) sans description"))).toBe(true);
     expect(a.issues.some((i) => i.message.includes("formulaire(s) n'envoient pas"))).toBe(true);
   });
 

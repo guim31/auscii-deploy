@@ -73,8 +73,8 @@ export function ProvisionView({
       <CardHeader>
         <CardTitle>Préparation de l'infrastructure</CardTitle>
         <CardDescription>
-          Serveur, nom de domaine, DNS, dépôt GitHub et configuration du serveur web. Chaque étape
-          est reprise automatiquement en cas d'incident.
+          Serveur, nom de domaine et ses réglages, sauvegarde GitHub et installation du site. Chaque
+          étape est reprise automatiquement en cas d'incident.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

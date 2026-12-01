@@ -11,6 +11,7 @@ import {
   serverRef,
 } from "./steps/server";
 import { configureDns, registerDomain, verifyOwnedDomain } from "./steps/domain";
+import { configureMailAlias } from "./steps/mail";
 import {
   captureScreenshot,
   checkTls,
@@ -145,7 +146,7 @@ const provisionSteps = (payload: ProvisionPayload): StepDefinition[] => [
           await verifyOwnedDomain(domain, ctx.providers, ctx.log);
         } catch (err) {
           if (!(err instanceof ProviderNotConfiguredError)) throw err;
-          return { skipped: "Gandi non configuré : domaine géré manuellement" };
+          return { skipped: "OVH non configuré : domaine géré manuellement" };
         }
         return { skipped: `${domain.fqdn} existe déjà, pas d'achat` };
       }
@@ -161,13 +162,13 @@ const provisionSteps = (payload: ProvisionPayload): StepDefinition[] => [
         await ctx.log.warn(
           `${err.message} Le domaine ${domain.fqdn} doit être acheté et géré manuellement.`,
         );
-        return { skipped: "Gandi non configuré : domaine géré manuellement" };
+        return { skipped: "OVH non configuré : domaine géré manuellement" };
       }
     },
   },
   {
     key: "dns",
-    label: "DNS",
+    label: "Réglages du domaine",
     run: async (ctx) => {
       const domain = await prisma.domain.findUniqueOrThrow({ where: { siteId: ctx.site.id } });
       const server = await prisma.server.findUniqueOrThrow({ where: { id: ctx.site.serverId! } });
@@ -190,8 +191,9 @@ const provisionSteps = (payload: ProvisionPayload): StepDefinition[] => [
       if (domain.owned && !domain.orderId) {
         try {
           const info = await ctx.providers.domain.getDomain(domain.fqdn);
-          if (!info) return manual(`${domain.fqdn} n'est pas géré dans le compte Gandi.`);
-          if (!info.usesProviderDns) return manual(`${domain.fqdn} n'utilise pas LiveDNS.`);
+          if (!info) return manual(`${domain.fqdn} n'est pas géré dans le compte OVH.`);
+          if (!info.usesProviderDns)
+            return manual(`${domain.fqdn} n'utilise pas les serveurs DNS d'OVH.`);
         } catch (err) {
           if (!(err instanceof ProviderNotConfiguredError)) throw err;
         }
@@ -205,17 +207,32 @@ const provisionSteps = (payload: ProvisionPayload): StepDefinition[] => [
     },
   },
   {
+    key: "mail",
+    label: "Adresse email de contact",
+    run: async (ctx) => {
+      const domain = await prisma.domain.findUniqueOrThrow({ where: { siteId: ctx.site.id } });
+      const res = await configureMailAlias(domain, ctx.providers);
+      if (res.status === "none") return { skipped: "pas d'adresse à créer" };
+      if (res.status === "failed") {
+        // Not blocking: the form messages go straight to the client's usual address.
+        await ctx.log.warn(`${res.address} n'a pas pu être créée : ${res.error}`);
+        return { skipped: `${res.address} à créer à la main` };
+      }
+      await ctx.log.success(`${res.address} créée, elle renvoie vers ${res.destination}`);
+    },
+  },
+  {
     key: "repo",
-    label: "Dépôt GitHub",
+    label: "Sauvegarde GitHub",
     run: async (ctx) => {
       if (ctx.site.gitRepo) return { skipped: `dépôt ${ctx.site.gitRepo} existant` };
       try {
         const repo = await ctx.providers.git.createRepo(ctx.site.slug);
-        await ctx.log.success(`Dépôt privé ${repo.fullName} créé (${repo.url})`);
+        await ctx.log.success(`Sauvegarde privée créée sur GitHub (${repo.fullName})`);
         await prisma.site.update({ where: { id: ctx.site.id }, data: { gitRepo: repo.fullName } });
       } catch (err) {
         if (!(err instanceof ProviderNotConfiguredError)) throw err;
-        await ctx.log.warn(`${err.message} Les versions restent conservées sur le pilote.`);
+        await ctx.log.warn(`${err.message} Les versions restent conservées dans l'outil.`);
         return { skipped: "GitHub non configuré : versionnement local" };
       }
     },
@@ -299,7 +316,7 @@ export async function runProvision(payload: ProvisionPayload) {
 const stagingSteps: StepDefinition[] = [
   {
     key: "push",
-    label: "Envoi sur GitHub (préproduction)",
+    label: "Sauvegarde de la version",
     run: async (ctx) => {
       const release = await prisma.release.findUniqueOrThrow({
         where: { id: ctx.deployment.releaseId! },
@@ -315,13 +332,13 @@ const stagingSteps: StepDefinition[] = [
       });
       await prisma.release.update({ where: { id: release.id }, data: { commitSha } });
       await ctx.log.success(
-        `Version ${release.version} poussée sur staging (${commitSha.slice(0, 7)})`,
+        `Version ${release.version} sauvegardée sur GitHub (${commitSha.slice(0, 7)})`,
       );
     },
   },
   {
     key: "deploy",
-    label: "Déploiement en préproduction",
+    label: "Publication de l'aperçu privé",
     run: async (ctx) => {
       const release = await prisma.release.findUniqueOrThrow({
         where: { id: ctx.deployment.releaseId! },
@@ -358,7 +375,7 @@ const stagingSteps: StepDefinition[] = [
   },
   {
     key: "tls",
-    label: "Certificat HTTPS",
+    label: "Connexion sécurisée",
     run: async (ctx) => {
       await checkTls(
         previewHostFor(ctx.site.slug, ctx.settings),
@@ -411,7 +428,7 @@ export function productionTag(version: number, now = new Date(), suffix = ""): s
 const promoteSteps: StepDefinition[] = [
   {
     key: "merge",
-    label: "Version de production sur GitHub",
+    label: "Validation de la version",
     run: async (ctx) => {
       const release = await prisma.release.findUniqueOrThrow({
         where: { id: ctx.deployment.releaseId! },
@@ -431,7 +448,7 @@ const promoteSteps: StepDefinition[] = [
         commitSha: release.commitSha,
       });
       await prisma.release.update({ where: { id: release.id }, data: { gitTag: res.tag } });
-      await ctx.log.success(`Branche production à jour, tag ${res.tag}`);
+      await ctx.log.success(`Version enregistrée comme publiée (${res.tag})`);
     },
   },
   {
@@ -468,7 +485,7 @@ const promoteSteps: StepDefinition[] = [
   },
   {
     key: "tls",
-    label: "Certificat HTTPS",
+    label: "Connexion sécurisée",
     run: async (ctx) => {
       for (const host of productionHosts(ctx.site))
         await checkTls(host, ctx.site.id, ctx.providers, ctx.log);

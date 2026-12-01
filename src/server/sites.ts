@@ -48,6 +48,8 @@ export type Step1Input = {
   fqdn: string;
   owned: boolean;
   formsEmail: string;
+  /** Local part of a contact address to create on the domain, forwarded to formsEmail. */
+  mailAlias?: string | null;
   price?: number | null;
   currency?: string | null;
 };
@@ -67,6 +69,13 @@ export async function saveStep1(siteId: string, input: Step1Input) {
   await prisma.site.update({ where: { id: siteId }, data });
   const previous = await prisma.domain.findUnique({ where: { siteId } });
   const fqdnChanged = previous !== null && previous.fqdn !== input.fqdn;
+  const aliasTo = input.formsEmail.trim();
+  const alias = {
+    mailAlias: input.mailAlias && aliasTo ? input.mailAlias : null,
+    mailAliasTo: input.mailAlias && aliasTo ? aliasTo : null,
+    mailAliasStatus: "none" as const,
+    mailAliasError: null,
+  };
   await prisma.domain.upsert({
     where: { siteId },
     create: {
@@ -76,12 +85,14 @@ export async function saveStep1(siteId: string, input: Step1Input) {
       price: input.price ?? null,
       currency: input.currency ?? null,
       orderStatus: "none",
+      ...alias,
     },
     update: {
       fqdn: input.fqdn,
       owned: input.owned,
       price: input.price ?? null,
       currency: input.currency ?? null,
+      ...alias,
       // A new name starts from scratch (the caller refuses a change once ordered).
       ...(fqdnChanged
         ? { orderId: null, orderStatus: "none", dnsConfigured: false, expiresAt: null }

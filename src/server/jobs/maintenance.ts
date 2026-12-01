@@ -106,7 +106,7 @@ export async function checkAllCertificates(): Promise<number> {
               `Le contrôle quotidien du certificat de ${host} (${site.clientName}) a échoué.`,
               `Erreur : ${result.error ?? "certificat invalide"}`,
               "",
-              "Vérifiez que le domaine pointe toujours vers le serveur et que Caddy tourne (Paramètres > Serveurs).",
+              "Vérifiez que le domaine pointe toujours vers le serveur et que celui-ci fonctionne (page Serveurs).",
             ].join("\n"),
             isDemo: site.isDemo,
           });
