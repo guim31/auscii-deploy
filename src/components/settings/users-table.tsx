@@ -140,7 +140,10 @@ export function UsersTable({ users, meId }: { users: Row[]; meId: string }) {
             <Input
               id="new-name"
               value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              onChange={(e) => {
+                const value = e.target.value;
+                setForm((prev) => ({ ...prev, name: value }));
+              }}
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -149,7 +152,10 @@ export function UsersTable({ users, meId }: { users: Row[]; meId: string }) {
               id="new-email"
               type="email"
               value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              onChange={(e) => {
+                const value = e.target.value;
+                setForm((prev) => ({ ...prev, email: value }));
+              }}
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -159,7 +165,10 @@ export function UsersTable({ users, meId }: { users: Row[]; meId: string }) {
               type="password"
               autoComplete="new-password"
               value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              onChange={(e) => {
+                const value = e.target.value;
+                setForm((prev) => ({ ...prev, password: value }));
+              }}
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -167,7 +176,10 @@ export function UsersTable({ users, meId }: { users: Row[]; meId: string }) {
             <NativeSelect
               id="new-role"
               value={form.role}
-              onChange={(e) => setForm({ ...form, role: e.target.value })}
+              onChange={(e) => {
+                const value = e.target.value;
+                setForm((prev) => ({ ...prev, role: value }));
+              }}
             >
               <option value="manager">Gérant</option>
               <option value="admin">Administrateur</option>

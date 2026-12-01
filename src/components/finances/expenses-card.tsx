@@ -73,20 +73,29 @@ export function ExpensesCard({ expenses }: { expenses: ExpenseRow[] }) {
           autoFocus
           placeholder="Nom, par exemple Claude ou assurance"
           value={draft.label}
-          onChange={(e) => setDraft({ ...draft, label: e.target.value })}
+          onChange={(e) => {
+            const value = e.target.value;
+            setDraft((prev) => ({ ...prev, label: value }));
+          }}
           aria-label="Nom de la dépense"
         />
         <Input
           inputMode="decimal"
           placeholder="Montant €"
           value={draft.amount}
-          onChange={(e) => setDraft({ ...draft, amount: e.target.value })}
+          onChange={(e) => {
+            const value = e.target.value;
+            setDraft((prev) => ({ ...prev, amount: value }));
+          }}
           aria-label="Montant en euros hors taxes"
           className="text-right"
         />
         <NativeSelect
           value={draft.period}
-          onChange={(e) => setDraft({ ...draft, period: e.target.value as Draft["period"] })}
+          onChange={(e) => {
+            const value = e.target.value as Draft["period"];
+            setDraft((prev) => ({ ...prev, period: value }));
+          }}
           aria-label="Fréquence"
         >
           <option value="monthly">par mois</option>
@@ -96,7 +105,10 @@ export function ExpensesCard({ expenses }: { expenses: ExpenseRow[] }) {
       <Input
         placeholder="Note (facultatif)"
         value={draft.note}
-        onChange={(e) => setDraft({ ...draft, note: e.target.value })}
+        onChange={(e) => {
+          const value = e.target.value;
+          setDraft((prev) => ({ ...prev, note: value }));
+        }}
         aria-label="Note"
       />
       <div className="flex justify-end gap-2">

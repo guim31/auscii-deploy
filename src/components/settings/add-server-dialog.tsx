@@ -40,8 +40,10 @@ export function AddServerDialog({
     offer: "DEV1-S",
   });
   const [pending, startTransition] = useTransition();
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setForm({ ...form, [k]: e.target.value });
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setForm((prev) => ({ ...prev, [k]: value }));
+  };
 
   function copyScript() {
     navigator.clipboard.writeText(script).then(() => toast.success("Script copié"));

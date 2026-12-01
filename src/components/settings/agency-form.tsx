@@ -55,8 +55,10 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
     sitesHardCap: String(settings.capacity.sitesHardCap),
     warnPct: String(settings.capacity.warnPct),
   });
-  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setValues({ ...values, [k]: e.target.value });
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setValues((prev) => ({ ...prev, [k]: value }));
+  };
 
   function save() {
     startTransition(async () => {
@@ -136,9 +138,10 @@ export function AgencyForm({ settings, demoForced }: { settings: Settings; demoF
               type="checkbox"
               className="mt-0.5 size-4"
               checked={values.confirmPreviewChange === "yes"}
-              onChange={(e) =>
-                setValues({ ...values, confirmPreviewChange: e.target.checked ? "yes" : "" })
-              }
+              onChange={(e) => {
+                const value = e.target.checked ? "yes" : "";
+                setValues((prev) => ({ ...prev, confirmPreviewChange: value }));
+              }}
             />
             <span className="text-muted-foreground">
               Je sais que changer le domaine technique ou celui des aperçus privés casse les liens

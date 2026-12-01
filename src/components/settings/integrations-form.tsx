@@ -178,7 +178,10 @@ function IntegrationCard({ state, mail }: { state: IntegrationState; mail: MailC
               <Textarea
                 id={`${state.name}-${f.key}`}
                 value={values[f.key] ?? ""}
-                onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setValues((prev) => ({ ...prev, [f.key]: value }));
+                }}
                 placeholder={
                   state.configured && f.secret
                     ? "•••••• (enregistrée, laissez vide pour la garder)"
@@ -193,7 +196,10 @@ function IntegrationCard({ state, mail }: { state: IntegrationState; mail: MailC
                 type={f.secret ? "password" : "text"}
                 autoComplete="off"
                 value={values[f.key] ?? ""}
-                onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setValues((prev) => ({ ...prev, [f.key]: value }));
+                }}
                 placeholder={
                   state.configured && f.secret
                     ? "•••••• (enregistrée, laissez vide pour la garder)"
